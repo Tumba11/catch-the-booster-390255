@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Chopsticks — an unofficial SpaceX fan game</title>
+<title>Chopsticks: an unofficial SpaceX fan game</title>
 <meta name="description" content="Chopsticks: build a rocket, pick a launch team, read the weather, fly the ascent, and catch the booster with the tower's chopsticks. A free, unofficial fan game.">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -43,7 +43,6 @@
         <button class="btn" data-go="how">HOW TO PLAY</button>
         <button class="btn" data-go="scores">SCORES</button>
       </div>
-      <p class="disclaimer big">Unofficial fan game. Not affiliated with or endorsed by SpaceX.</p>
     </div>
   </section>
 
@@ -141,17 +140,21 @@
     </div>
     <div class="thr" id="thr-meter"><b>100%</b><div class="bar"><i></i></div><span>THR</span></div>
     <div class="tr">
-      <button class="tb asc-only stage" id="stage-btn" data-k="space">STAGE</button>
+      <div class="stage-wrap asc-only">
+        <span id="stage-cue" class="stage-cue"></span>
+        <button class="tb asc-only stage" id="stage-btn" data-k="space">STAGE</button>
+      </div>
       <button class="tb land-only" data-k="down" aria-label="Throttle down"><small>THROTTLE</small><span>−</span></button>
       <button class="tb land-only" id="burn-btn" data-k="up" aria-label="Throttle up / light burn"><small id="burn-lbl">THROTTLE</small><span>+</span></button>
     </div>
   </div>
 </div>
 
-<footer id="footer">Unofficial fan game. Not affiliated with or endorsed by SpaceX. · Free & non-commercial · Physics simplified for fun</footer>
+<footer id="footer">Unofficial fan game. Not affiliated with or endorsed by SpaceX.</footer>
 
 <script src="physics.js"></script>
 <script src="audio.js"></script>
+<script src="render.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

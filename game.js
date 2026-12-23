@@ -16,7 +16,6 @@ if (CAPTURE) document.body.classList.add('capture');
 const SND = window.GameAudio || { play() {}, engine() {}, setMuted() {}, muted: false, startLog() {} };
 const FEATURE_WAVEOFF = false;   // "catch called off, ditch in the Gulf" is parked for now (Tobias: hold off)
 const GAME_URL = 'https://catch-the-booster-390255.onrender.com';  // public link, used by the share button
-const LEADERBOARD_URL = 'https://chopsticks-leaderboard.onrender.com';
 const TOUCH = qs.get('touch') === '1' || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 if (TOUCH) document.body.classList.add('touch');
 
@@ -155,7 +154,7 @@ const has = id => Object.values(S.crew).includes(id);
 // ---------------------------------------------------------------- SCREENS
 function show(id) {
   S.screen = id;
-  document.body.classList.toggle('no-foot', id === 'result' || id === 'scores');
+  document.body.classList.toggle('no-foot', id !== 'title');
   document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === 's-' + id));
   const overlayScreens = ['how', 'mission', 'build', 'crew', 'weather', 'scores'];
   document.querySelectorAll('.screen').forEach(el => el.classList.toggle('overlay', overlayScreens.includes(el.id.slice(2))));
@@ -163,8 +162,7 @@ function show(id) {
   if (id === 'build') renderBuild();
   if (id === 'crew') renderCrew();
   if (id === 'weather') { if (!S.wx) newWeather(); renderWeather(); }
-  if (id === 'title') wakeBoard();
-  if (id === 'scores') { renderBoard('#scores-board', { heading: false }); refreshWorld(false); }
+  if (id === 'scores') renderBoard('#scores-board', { heading: false });
   if (['title', 'how', 'mission', 'build', 'crew', 'weather', 'scores'].includes(id)) { S.scene = 'pad'; }
   hideTip();
   if (TIPS[id]) menuTip(id, TIPS[id][Math.floor(rng() * TIPS[id].length)]);
@@ -255,8 +253,8 @@ function drawKit() {
   const k = kc.getContext('2d'), w = kc.width, h = kc.height;
   const saved = ctx; ctx = k;
   k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
-  const g = k.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#05070b'); g.addColorStop(1, '#0d1118'); k.fillStyle = g; k.fillRect(0, 0, w, h);
-  k.strokeStyle = 'rgba(255,255,255,.06)'; for (let x = 0; x < w; x += 28) { k.beginPath(); k.moveTo(x, 0); k.lineTo(x, h); k.stroke(); } for (let y = 0; y < h; y += 28) { k.beginPath(); k.moveTo(0, y); k.lineTo(w, y); k.stroke(); }
+  const g = k.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0B1220'); g.addColorStop(1, '#152033'); k.fillStyle = g; k.fillRect(0, 0, w, h);
+  k.strokeStyle = 'rgba(183,192,204,.08)'; for (let x = 0; x < w; x += 28) { k.beginPath(); k.moveTo(x, 0); k.lineTo(x, h); k.stroke(); } for (let y = 0; y < h; y += 28) { k.beginPath(); k.moveTo(0, y); k.lineTo(w, y); k.stroke(); }
   const sc = (h - 70) / 126, cx = w * 0.42, by = h - 30;
   const fl = S.kitFlash && S.kitFlash.t > 0 ? S.kitFlash : null;
   const glow = part => fl && fl.part === part ? 0.5 + 0.5 * Math.sin(fl.t * 30) : 0;
@@ -344,6 +342,14 @@ let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 const stars = Array.from({ length: 260 }, () => ({ x: rng(), y: rng(), r: rng() * 1.3 + 0.2, a: rng() }));
+const GFX = window.ChopsticksGfx;
+GFX.attach({
+  ctx: () => ctx,
+  size: () => ({ W, H }),
+  S, clamp, lerp, stars,
+  fins: () => P.FINS.find(f => f.id === S.cfg.fins),
+  shield: () => S.cfg.shield
+});
 const particles = [];
 function spacing(px) { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; }
 function text(t, x, y, size, opts = {}) {
@@ -354,102 +360,15 @@ function text(t, x, y, size, opts = {}) {
 function banner(t, sub, dur = 2.6, color) { S.banners = [{ t, sub, life: dur, dur, color }]; }
 
 // sky
-function drawSky(alt) {
-  const k = clamp(alt / 45000, 0, 1);
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, `rgb(${lerp(14, 0, k)},${lerp(22, 0, k)},${lerp(44, 2, k)})`);
-  g.addColorStop(0.7, `rgb(${lerp(46, 0, k)},${lerp(52, 1, k)},${lerp(78, 5, k)})`);
-  g.addColorStop(1, `rgb(${lerp(150, 2, k)},${lerp(92, 4, k)},${lerp(70, 10, k)})`);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const sa = clamp(0.25 + k, 0, 1);
-  ctx.fillStyle = '#fff';
-  for (const s of stars) { ctx.globalAlpha = sa * (0.4 + 0.6 * Math.abs(Math.sin(S.t * 0.6 + s.a * 9))) * (s.y < 0.75 ? 1 : 0.3); ctx.fillRect(s.x * W, s.y * H, s.r, s.r); }
-  ctx.globalAlpha = 1;
-}
-function drawEarthLimb(alt) {
-  const k = clamp((alt - 18000) / 45000, 0, 1); if (k <= 0) return;
-  const R = W * 2.6, cy = H + R - lerp(0, H * 0.22, k);
-  ctx.save();
-  const glow = ctx.createRadialGradient(W / 2, cy, R - 4, W / 2, cy, R + 40);
-  glow.addColorStop(0, 'rgba(120,180,255,0.0)'); glow.addColorStop(0.1, `rgba(120,180,255,${0.55 * k})`); glow.addColorStop(1, 'rgba(120,180,255,0)');
-  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(W / 2, cy, R + 40, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#05080f'; ctx.beginPath(); ctx.arc(W / 2, cy, R, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
+function drawSky(alt) { GFX.drawSky(alt, { parallax: S.t * 0.15, horizon: alt > 20000 ? 0.7 : 0.8 }); }
+function drawEarthLimb(alt) { GFX.drawEarthLimb(alt); }
 
 // vehicle drawing; origin = bottom center of booster, units meters * sc
-function drawBooster(sc, o = {}) {
-  const w = 9 * sc, h = 71 * sc;
-  const fins = o.fins || P.FINS.find(f => f.id === S.cfg.fins);
-  const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-  g.addColorStop(0, '#6d737c'); g.addColorStop(0.35, '#e9edf2'); g.addColorStop(0.6, '#c3c8cf'); g.addColorStop(1, '#4b5058');
-  ctx.fillStyle = g; ctx.fillRect(-w / 2, -h, w, h);
-  if (o.fuel != null) { ctx.fillStyle = 'rgba(80,140,255,.18)'; ctx.fillRect(-w / 2 + sc, -h * 0.95 * o.fuel, w - 2 * sc, h * 0.95 * o.fuel); }
-  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = Math.max(0.5, sc * 0.15);
-  for (let i = 1; i < 12; i++) { ctx.beginPath(); ctx.moveTo(-w / 2, -h * i / 12); ctx.lineTo(w / 2, -h * i / 12); ctx.stroke(); }
-  if (o.walls) { ctx.strokeStyle = o.glowWalls ? `rgba(255,255,255,${0.4 + o.glowWalls * 0.6})` : 'rgba(255,255,255,.55)'; ctx.lineWidth = { thin: 0.8, std: 2, thick: 4.5 }[o.walls]; ctx.strokeRect(-w / 2, -h, w, h); }
-  ctx.fillStyle = '#9aa0a8'; ctx.fillRect(-w / 2 - sc * 0.6, -h * 0.75, sc * 0.6, h * 0.6); ctx.fillRect(w / 2, -h * 0.75, sc * 0.6, h * 0.6);
-  ctx.fillStyle = '#2a2e34'; ctx.fillRect(-w / 2, -h - 2 * sc, w, 2 * sc);
-  ctx.fillStyle = '#7d838c'; for (let i = 0; i < 6; i++) ctx.fillRect(-w / 2 + (i + 0.3) * w / 6, -h - 1.6 * sc, w / 12, 1.2 * sc);
-  // grid fins (side view): 2+ fins show left/right, 3+ adds one facing the camera
-  const big = fins.big ? 1.45 : 1, fw = 4.2 * sc * big, fh = 3.2 * sc * big, fy = -h + (fins.big ? 9 : 3) * sc;
-  ctx.strokeStyle = o.glowFins ? `rgba(255,255,255,${0.5 + o.glowFins * 0.5})` : '#d7dbe0'; ctx.lineWidth = Math.max(0.6, sc * 0.25) * (o.glowFins ? 2 : 1);
-  const finAt = (x, y, fw2) => { ctx.strokeRect(x, y, fw2, fh); for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + fw2 * i / 4, y); ctx.lineTo(x + fw2 * i / 4, y + fh); ctx.stroke(); } };
-  if (fins.n >= 2) { finAt(-w / 2 - fw, fy, fw); finAt(w / 2, fy, fw); }
-  if (fins.n >= 3) { ctx.fillStyle = 'rgba(30,34,40,.85)'; ctx.fillRect(-fw * 0.35, fy, fw * 0.7, fh); finAt(-fw * 0.35, fy, fw * 0.7); }
-  ctx.fillStyle = '#fff'; ctx.fillRect(-w / 2 - sc * 1.2, -64 * sc, sc * 1.2, sc * 1); ctx.fillRect(w / 2, -64 * sc, sc * 1.2, sc * 1);
-  ctx.fillStyle = '#1b1e22'; ctx.fillRect(-w / 2 + sc, -sc * 0.8, w - 2 * sc, sc * 0.8);
-}
-function drawShip(sc, o = {}) {
-  const w = 9 * sc, h = 52 * sc, shield = o.shield || S.cfg.shield;
-  ctx.save();
-  const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-  const dark = { none: ['#8f959d', '#c9ced5'], thin: ['#2b2f35', '#3c4148'], full: ['#0d0f12', '#1c2026'], heavy: ['#050607', '#111316'] }[shield] || ['#0d0f12', '#1c2026'];
-  g.addColorStop(0, dark[0]); g.addColorStop(0.5, dark[1]); g.addColorStop(0.51, '#cfd4da'); g.addColorStop(0.8, '#f2f4f7'); g.addColorStop(1, '#6a7078');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -h + 14 * sc);
-  ctx.quadraticCurveTo(-w / 2, -h, 0, -h); ctx.quadraticCurveTo(w / 2, -h, w / 2, -h + 14 * sc); ctx.lineTo(w / 2, 0); ctx.closePath(); ctx.fill();
-  if (shield === 'thin') { ctx.fillStyle = 'rgba(200,205,212,.5)'; for (let i = 0; i < 26; i++) ctx.fillRect(-w / 2 + ((i * 37) % 10) / 10 * w * 0.45, -h + 10 * sc + ((i * 53) % 40) * sc, sc * 0.9, sc * 0.9); }
-  if (shield === 'heavy') { ctx.fillStyle = '#000'; ctx.fillRect(-w / 2 - sc * 0.5, -h + 14 * sc, sc * 0.5, h - 14 * sc); }
-  if (o.sats) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(w * 0.06, -h * 0.72, w * 0.36, h * 0.3); ctx.fillStyle = '#9fd3ff'; const rows = Math.min(30, Math.ceil(o.sats / 2)); for (let i = 0; i < rows; i++) ctx.fillRect(w * 0.08, -h * 0.72 + (i + 0.5) * h * 0.3 / rows, w * 0.32, Math.max(1, h * 0.3 / rows * 0.5)); }
-  if (o.glow) { ctx.strokeStyle = `rgba(255,255,255,${o.glow})`; ctx.lineWidth = 3; ctx.stroke(); }
-  ctx.fillStyle = '#16191d';
-  ctx.beginPath(); ctx.moveTo(-w / 2, -3 * sc); ctx.lineTo(-w / 2 - 3.2 * sc, -2 * sc); ctx.lineTo(-w / 2 - 3.2 * sc, -12 * sc); ctx.lineTo(-w / 2, -16 * sc); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(w / 2, -3 * sc); ctx.lineTo(w / 2 + 3.2 * sc, -2 * sc); ctx.lineTo(w / 2 + 3.2 * sc, -12 * sc); ctx.lineTo(w / 2, -16 * sc); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-w / 2, -h + 16 * sc); ctx.lineTo(-w / 2 - 2 * sc, -h + 17 * sc); ctx.lineTo(-w / 2 - 2 * sc, -h + 24 * sc); ctx.lineTo(-w / 2, -h + 26 * sc); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(w / 2, -h + 16 * sc); ctx.lineTo(w / 2 + 2 * sc, -h + 17 * sc); ctx.lineTo(w / 2 + 2 * sc, -h + 24 * sc); ctx.lineTo(w / 2, -h + 26 * sc); ctx.fill();
-  ctx.restore();
-}
-function drawFlame(sc, power, altK, width = 7) {
-  if (power <= 0) return;
-  const len = sc * (18 + 50 * power) * (1 + altK * 2.5) * (0.92 + Math.random() * 0.16);
-  const wd = sc * width * (1 + altK * 1.8);
-  const g = ctx.createLinearGradient(0, 0, 0, len);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.15, 'rgba(255,236,200,.95)'); g.addColorStop(0.45, 'rgba(255,150,70,.6)'); g.addColorStop(1, 'rgba(255,90,40,0)');
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(-wd / 2, 0); ctx.quadraticCurveTo(-wd * 0.9, len * 0.4, 0, len); ctx.quadraticCurveTo(wd * 0.9, len * 0.4, wd / 2, 0); ctx.fill();
-  if (altK < 0.3) { ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.ellipse(0, len * i * 0.13, wd * 0.18, wd * 0.12, 0, 0, Math.PI * 2); ctx.fill(); } }
-  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, wd * 2.2); halo.addColorStop(0, `rgba(255,190,120,${0.35 * power})`); halo.addColorStop(1, 'rgba(255,190,120,0)');
-  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, wd * 2.2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-// tower in side view (ascent / pad). baseX/baseY screen coords of ground at tower center
-function drawTowerSide(bx, by, sc, armsOpen = 1) {
-  const tw = 12 * sc, th = 146 * sc;
-  ctx.save(); ctx.strokeStyle = '#8b929b'; ctx.lineWidth = Math.max(0.6, sc * 0.35);
-  ctx.fillStyle = 'rgba(20,24,30,.9)'; ctx.fillRect(bx - tw / 2, by - th, tw, th);
-  const n = 22; for (let i = 0; i < n; i++) { const y0 = by - th * i / n, y1 = by - th * (i + 1) / n; ctx.beginPath(); ctx.moveTo(bx - tw / 2, y0); ctx.lineTo(bx + tw / 2, y1); ctx.moveTo(bx + tw / 2, y0); ctx.lineTo(bx - tw / 2, y1); ctx.stroke(); }
-  ctx.strokeRect(bx - tw / 2, by - th, tw, th);
-  ctx.restore();
-}
-function drawPad(cx, gy, sc) {
-  ctx.fillStyle = '#0c0e11'; ctx.fillRect(0, gy, W, H - gy);
-  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, gy, W, 1);
-  // launch mount
-  ctx.fillStyle = '#3a3f46'; const mh = 22 * sc, mw = 30 * sc;
-  ctx.fillRect(cx - mw / 2, gy - mh, mw, 4 * sc);
-  for (let i = 0; i < 3; i++) ctx.fillRect(cx - mw / 2 + i * (mw / 2) - (i === 1 ? sc * 1.5 : i === 2 ? sc * 3 : 0), gy - mh, 3 * sc, mh);
-}
+function drawBooster(sc, o = {}) { GFX.drawBooster(sc, o); }
+function drawShip(sc, o = {}) { GFX.drawShip(sc, o); }
+function drawFlame(sc, power, altK, width = 7, tight) { GFX.drawFlame(sc, power, altK, width, tight); }
+function drawTowerSide(bx, by, sc, armsOpen, rocketX) { GFX.drawTowerSide(bx, by, sc, armsOpen, rocketX); }
+function drawPad(cx, gy, sc) { GFX.drawPad(cx, gy, sc); }
 
 // ---------------------------------------------------------------- LAUNCH / ASCENT
 function startLaunch() {
@@ -492,6 +411,8 @@ function touchSync() {
   if (thr != null) { m.querySelector('i').style.height = Math.round(thr * 100) + '%'; m.querySelector('b').textContent = Math.round(thr * 100) + '%'; }
   const A = S.asc, ss = S.scene === 'ascent' && A && A.st ? stageState(A, P.reserveFrac(A.st)) : '';
   const sb = $('#stage-btn'); sb.classList.toggle('ready', ss === 'window'); sb.classList.toggle('late', ss === 'late');
+  const cue = $('#stage-cue');
+  if (cue) cue.textContent = ss === 'window' ? 'STAGE NOW' : ss === 'late' ? 'FUEL LOW' : ss === 'soon' ? 'WINDOW AHEAD' : '';
   const L = S.land, lb = $('#burn-lbl'), bb = $('#burn-btn');
   const needBurn = S.scene === 'landing' && L && !L.lit && !L.done && L.fuel > 0;
   const tooFast = S.scene === 'landing' && L && L.lit && !L.done && Math.abs(L.vy) > L.win.vy;
@@ -553,8 +474,7 @@ function ascentUpdate(dt) {
   const res = P.reserveFrac(st);
   if (res <= A.target + 0.05 && !A.promptShown) { A.promptShown = true;
     if (A.flaws.has('dry')) banner('FLIGHT COMPUTER: EXTENDING BURN', 'Ship is short on ΔV · spending the landing reserve', 3, '#ffc53d');
-    else { banner('PREPARE FOR STAGING', W < 700 || LS() ? 'Stage in the green window' : TOUCH ? 'Tap STAGE when BOOSTER FUEL reaches the green STAGE WINDOW' : 'Press SPACE when BOOSTER FUEL reaches the green STAGE WINDOW', 2.6);
-      tip('Stage inside the green STAGE WINDOW. Too early and the Ship is short on speed to reach orbit. Too late and the booster has no fuel left to fly home to the tower.', 8); } }
+    else { tip('Stage when BOOSTER FUEL is in the STAGE WINDOW. Too early and the Ship is short on speed to reach orbit. Too late and the booster has no fuel left to fly home to the tower.', 8); } }
   if (A.flaws.has('dry')) { if (res <= P.BOOSTBACK_COST - v.s.reserveBonus + 0.003) stage(true); return; }
   if ((DEMO || S.auto) && res <= A.target + 0.004) stage();
   if (res <= 0.02) stage(true);
@@ -590,47 +510,52 @@ function boom(x, y, size) {
 }
 function ascentDraw() {
   const A = S.asc, st = A.st;
+  const V = GFX.ascentCamera(A, st);
+  const sc = V.sc, rx = V.rx, ry = V.ry, gy = V.gy, towerX = V.towerX;
   drawSky(st.h); drawEarthLimb(st.h);
-  const sc = H * 0.42 / 124;
-  const rx = W * 0.5 - A.drift * sc, ry = H * 0.66;
   const altK = clamp(st.h / 40000, 0, 1);
-  const gy = ry + st.h * sc + 22 * sc;
-  const towerX = W * 0.5 - 24 * sc;
+  ctx.save();
+  if (V.tilt) { ctx.translate(W * 0.5, H * 0.72); ctx.rotate(V.tilt * 0.35); ctx.translate(-W * 0.5, -H * 0.72); }
   if (gy < H + 400) {
-    drawPad(W * 0.5, gy, sc);
+    drawPad(rx, gy, sc);
     const tShake = A.failed === 'twr' ? Math.sin(S.t * 60) * 4 * Math.max(0, 1 - A.failT) : 0;
-    drawTowerSide(towerX + tShake, gy, sc);
-    ctx.fillStyle = 'rgba(110,120,130,.9)'; ctx.fillRect(towerX + 6 * sc + tShake, gy - 112 * sc, 14 * sc, 3 * sc);
-  }
+    if (!A.failed && st.h < 220 && A.countdown <= 0.6) GFX.drawPadSmoke(rx, gy, sc, Math.max(0.35, st.throttle));
+    drawTowerSide(towerX + tShake, gy, sc, 0, rx);
+  } else GFX.drawGroundSilhouette(Math.min(H * 0.92, gy), st.h);
   if (S.wx.clouds !== 'Clear') {
     const n = S.wx.clouds === 'Scattered cumulus' ? 5 : 10;
     for (let i = 0; i < n; i++) { const cyw = 2500 + i * 450; const y = ry - (cyw - st.h) * sc * 0.25; if (y < -200 || y > H + 200) continue;
-      ctx.fillStyle = `rgba(200,205,215,${S.wx.clouds.startsWith('Anvil') ? 0.35 : 0.22})`; const x = ((i * 397) % W);
+      ctx.fillStyle = `rgba(183,192,204,${S.wx.clouds.startsWith('Anvil') ? 0.16 : 0.10})`; const x = ((i * 397) % W);
       ctx.beginPath(); ctx.ellipse(x, y, 160 + i * 9, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 90, y - 18, 100, 30, 0, 0, Math.PI * 2); ctx.fill(); }
   }
-  if (A.countdown <= 0.8 && st.h < 600 && !A.failed) for (let i = 0; i < 4; i++) particles.push({ x: W * 0.5 + (rng() - 0.5) * 60 * sc, y: gy - 4, vx: (rng() - 0.5) * 220, vy: -rng() * 30, life: 2.5, max: 2.5, r: 20 + rng() * 30, c: '210,210,215', smoke: true, wy: st.h });
   const lean = -A.drift * 0.012;
   const pitch = st.pitch * 0.55 + lean;
   const thrOn = A.countdown <= 0.6;
   const flick = A.flicker > 0 ? (Math.random() < 0.5 ? 0.25 : 1) : 1;
   const stress = clamp(st.stress, 0, 1);
+  const flameP = thrOn ? st.throttle * (st.prop > 0 ? 1 : 0) * flick * ((A.v.e.count - st.enginesOut) / A.v.e.count) : 0;
+  if (!A.failed && flameP > 0 && st.h < 180 && gy < H + 40) {
+    GFX.engineLight(rx, gy - 4 * sc, flameP, 130 * sc);
+    GFX.engineLight(towerX + 8 * sc, gy - 28 * sc, flameP * 0.7, 70 * sc);
+  }
   if (!A.failed) {
     ctx.save(); ctx.translate(rx, ry); ctx.rotate(pitch);
     if (stress > 0.05) ctx.translate((Math.random() - 0.5) * 6 * stress, 0);
     if (!A.staged) {
-      ctx.save(); drawFlame(sc, thrOn ? st.throttle * (st.prop > 0 ? 1 : 0) * flick * ((A.v.e.count - st.enginesOut) / A.v.e.count) : 0, altK, 8); ctx.restore();
-      drawBooster(sc);
+      ctx.save(); drawFlame(sc, flameP, altK, 8); ctx.restore();
+      drawBooster(sc, { burn: flameP > 0.05 });
       ctx.translate(0, -73 * sc); ctx.rotate(stress * 0.12); drawShip(sc);
-      if (stress > 0.3) { ctx.strokeStyle = `rgba(255,77,77,${stress})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6 * sc, 2 * sc); ctx.lineTo(6 * sc, -1 * sc); ctx.stroke(); }
+      if (stress > 0.3) { ctx.strokeStyle = `rgba(224,160,96,${stress})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6 * sc, 2 * sc); ctx.lineTo(6 * sc, -1 * sc); ctx.stroke(); }
     } else {
       const s = A.sepT, d = s * s * 9 * sc + s * 6 * sc;
       ctx.save(); ctx.translate(0, -73 * sc - d); drawFlame(sc * 0.8, 1, altK, 6); drawShip(sc); ctx.restore();
       ctx.save(); ctx.translate(-s * 3 * sc, s * 8 * sc); ctx.translate(0, -36 * sc); ctx.rotate(-Math.min(Math.PI * 0.9, s * s * 0.25)); ctx.translate(0, 36 * sc); drawBooster(sc); ctx.restore();
-      if (s < 0.6 && A.v.s.id === 'hot') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -73 * sc, 0, 0, -73 * sc, 40 * sc); g.addColorStop(0, `rgba(255,220,170,${0.9 * (1 - s / 0.6)})`); g.addColorStop(1, 'rgba(255,120,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -73 * sc, 40 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      if (s < 0.6 && A.v.s.id === 'hot') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -73 * sc, 0, 0, -73 * sc, 28 * sc); g.addColorStop(0, `rgba(244,246,248,${0.55 * (1 - s / 0.6)})`); g.addColorStop(0.4, `rgba(224,160,96,${0.28 * (1 - s / 0.6)})`); g.addColorStop(1, 'rgba(224,160,96,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -73 * sc, 28 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     }
     ctx.restore();
+    if (flameP > 0) GFX.engineLight(rx, ry - 10 * sc, flameP * 0.45, 36 * sc);
+    if (gy < H + 80) GFX.drawPadArms(towerX, gy, sc, rx, 'front');
   } else if (A.failed === 'buckle' && A.failT < 1.3) {
-    // the stack folds at the interstage, then breaks apart
     const f = A.failT;
     ctx.save(); ctx.translate(rx, ry); ctx.rotate(pitch);
     ctx.save(); ctx.translate(-f * 14 * sc, f * 10 * sc); ctx.rotate(-f * 1.4); drawBooster(sc); ctx.restore();
@@ -641,21 +566,22 @@ function ascentDraw() {
   }
   if (A.bolt > 0) { A.bolt -= 1 / 60; ctx.strokeStyle = '#e8f0ff'; ctx.lineWidth = 3; ctx.beginPath(); let x = rx + 80, y = 0; ctx.moveTo(x, y); while (y < ry - 60 * sc) { x += (Math.random() - 0.5) * 60; y += 30; ctx.lineTo(x, y); } ctx.lineTo(rx, ry - 60 * sc); ctx.stroke(); }
   drawParticles();
+  ctx.restore();
   ascentHUD();
 }
 function gauge(x, y, w, label, val, max, opts = {}) {
   text(label, x, y - 6, 10, { ls: 2.5, color: '#9aa0a8' });
   ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x, y, w, 6);
-  if (opts.band) { ctx.fillStyle = 'rgba(61,220,132,.45)'; ctx.fillRect(x + w * opts.band[0] / max, y - 2, w * (opts.band[1] - opts.band[0]) / max, 10); }
+  if (opts.band) { ctx.fillStyle = 'rgba(244,246,248,.28)'; ctx.fillRect(x + w * opts.band[0] / max, y - 2, w * (opts.band[1] - opts.band[0]) / max, 10); }
   ctx.fillStyle = opts.color || '#fff'; ctx.fillRect(x, y, w * clamp(val / max, 0, 1), 6);
   if (opts.limit) { ctx.fillStyle = '#ff4d4d'; ctx.fillRect(x + w * opts.limit / max - 1, y - 4, 2, 14); }
   if (opts.right) text(opts.right, x + w, y - 6, 11, { align: 'right', mono: true, color: opts.rc || '#fff' });
   if (opts.bandLabel && opts.band) {
     const bx = x + w * (opts.band[0] + opts.band[1]) / 2 / max, on = opts.bandOn;
-    ctx.fillStyle = on ? `rgba(61,220,132,${0.6 + 0.4 * Math.sin(S.t * 9)})` : 'rgba(61,220,132,.9)';
+    ctx.fillStyle = on ? `rgba(244,246,248,${0.7 + 0.3 * Math.sin(S.t * 9)})` : 'rgba(244,246,248,.85)';
     ctx.fillRect(x + w * opts.band[0] / max, y - 3, w * (opts.band[1] - opts.band[0]) / max, 12);
     ctx.fillStyle = '#fff'; ctx.fillRect(x + w * clamp(val / max, 0, 1) - 1, y - 5, 2, 16);
-    text('▲ ' + opts.bandLabel, clamp(bx, x + 40, x + w - 40), y + 20, 9, { align: 'center', ls: 2, color: '#3ddc84', weight: 600 });
+    text(opts.bandLabel, clamp(bx, x + 40, x + w - 40), y + 20, 9, { align: 'center', ls: 2, color: '#F4F6F8', weight: 600 });
   }
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -679,18 +605,16 @@ function stageState(A, res) {
 function ascentCoach(A, st, v, res) {
   if (A.countdown > 0 || A.staged || A.failed) return null;
   const ss = stageState(A, res);
-  if (ss === 'window') return { t: TOUCH ? 'STAGE NOW · TAP STAGE' : 'STAGE NOW · PRESS SPACE', c: '#3ddc84', pulse: true };
-  if (ss === 'late') return { t: 'BOOSTER FUEL LOW: STAGE!', c: '#ff4d4d', pulse: true };
-  if (ss === 'soon') return { t: 'STAGE WINDOW AHEAD · WATCH BOOSTER FUEL', c: '#ffffff' };
+  if (ss === 'window' || ss === 'late' || ss === 'soon') return null;
   if (A.promptShown) return null;
   const minus = TOUCH ? 'THROTTLE −' : 'THROTTLE ↓ / S', plus = TOUCH ? 'THROTTLE +' : 'THROTTLE ↑ / W';
   const hi = st.load > v.limit * 0.87, preQ = !A.maxQcalled && st.t < 95;
-  if (v.pf.id === 'aggressive' && st.t < 100) return hi ? { t: 'HIGH LOAD · THROTTLE LOCKED BY BUILD', c: '#ffc53d', pulse: true } : preQ ? { t: 'MAX-Q AHEAD · AGGRESSIVE PROFILE', c: '#9aa0a8' } : null;
-  if (hi) return { t: `HIGH LOAD: HOLD ${minus}`, c: '#ffc53d', pulse: true };
-  if (preQ && st.load > v.limit * 0.45) return v.pf.id === 'auto' ? { t: 'MAX-Q AHEAD: AUTO-THROTTLE EASING', c: '#9fd3ff' } : { t: `MAX-Q AHEAD: EASE ${minus}`, c: '#ffc53d' };
-  if (preQ) return { t: 'CLIMBING · WATCH THE LOAD BAR', c: '#9aa0a8' };
-  if (st.throttle < 0.97) return v.pf.id === 'auto' && st.t < 110 ? { t: 'PAST MAX-Q: AUTO-THROTTLE TO 100%', c: '#9fd3ff' } : { t: `PAST MAX-Q: FULL ${plus}`, c: '#3ddc84', pulse: true };
-  return { t: 'PAST MAX-Q · FULL THROTTLE', c: '#9aa0a8' };
+  if (v.pf.id === 'aggressive' && st.t < 100) return hi ? { t: 'HIGH LOAD · THROTTLE LOCKED BY BUILD', c: '#E0A060', pulse: true } : preQ ? { t: 'MAX-Q AHEAD · AGGRESSIVE PROFILE', c: '#B7C0CC' } : null;
+  if (hi) return { t: `HIGH LOAD: HOLD ${minus}`, c: '#E0A060', pulse: true };
+  if (preQ && st.load > v.limit * 0.45) return v.pf.id === 'auto' ? { t: 'MAX-Q AHEAD: AUTO-THROTTLE EASING', c: '#B7C0CC' } : { t: `MAX-Q AHEAD: EASE ${minus}`, c: '#E0A060' };
+  if (preQ) return { t: 'CLIMBING · WATCH THE LOAD BAR', c: '#B7C0CC' };
+  if (st.throttle < 0.97) return v.pf.id === 'auto' && st.t < 110 ? { t: 'PAST MAX-Q: AUTO-THROTTLE TO 100%', c: '#B7C0CC' } : { t: `PAST MAX-Q: FULL ${plus}`, c: '#F4F6F8', pulse: true };
+  return { t: 'PAST MAX-Q · FULL THROTTLE', c: '#B7C0CC' };
 }
 function drawEngines(x, y, r, v, out) {
   const rings = v.e.ring; const total = v.e.count; let idx = 0;
@@ -708,20 +632,22 @@ function ascentHUD() {
   const res = P.reserveFrac(st), loadK = st.load / 1000, lim = v.limit / 1000;
   const loadOpts = { limit: lim, color: loadK > lim ? '#ff4d4d' : loadK > lim * 0.87 ? '#ffc53d' : '#fff', right: `${fmt(loadK, 1)} kPa`, rc: loadK > lim ? '#ff4d4d' : '#fff' };
   const ss = stageState(A, res);
-  const resOpts = { band: [(A.target - A.band / 2) * 100, (A.target + A.band) * 100], right: `${fmt(res * 100, 1)}%`, color: ss === 'late' ? '#ff4d4d' : 'rgba(255,255,255,.75)', rc: ss === 'late' ? '#ff4d4d' : ss === 'window' ? '#3ddc84' : '#fff', bandLabel: A.flaws.has('dry') ? null : 'STAGE WINDOW', bandOn: ss === 'window' };
+  const resOpts = { band: [(A.target - A.band / 2) * 100, (A.target + A.band) * 100], right: `${fmt(res * 100, 1)}%`, color: ss === 'late' ? '#E0A060' : 'rgba(244,246,248,.8)', rc: ss === 'late' ? '#E0A060' : '#F4F6F8', bandLabel: A.flaws.has('dry') ? null : 'STAGE WINDOW', bandOn: ss === 'window' };
   if (narrow) {
-    const grd = ctx.createLinearGradient(0, 0, 0, 200); grd.addColorStop(0, 'rgba(0,0,0,.85)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, W, 200);
-    text(A.countdown > 0 ? `T- 00:00:0${Math.ceil(A.countdown)}` : ts, W / 2, 44, 24, { align: 'center', mono: true, ls: 2 });
-    text('STARSHIP ' + S.mission.name, W / 2, 62, 9, { align: 'center', ls: 3, color: '#9aa0a8' });
-    const lx = 16, y0 = 92;
-    text('SPEED', lx, y0, 9, { ls: 2, color: '#9aa0a8' }); text(`${fmt(speed)} KM/H`, lx + (W < 360 ? 66 : 72), y0, W < 360 ? 12.5 : 14, { mono: true });
-    text('ALT', lx, y0 + 22, 9, { ls: 2, color: '#9aa0a8' }); text(`${fmt(st.h / 1000, 1)} KM`, lx + (W < 360 ? 66 : 72), y0 + 22, W < 360 ? 12.5 : 14, { mono: true });
-    text('THROTTLE', lx, y0 + 44, 9, { ls: 2, color: '#9aa0a8' }); text(`${Math.round(st.throttle * 100)}%`, lx + (W < 360 ? 66 : 72), y0 + 44, W < 360 ? 12.5 : 14, { mono: true, color: st.throttle < 0.95 ? '#9fd3ff' : '#fff' });
-    const gw = W * (W < 360 ? 0.4 : 0.44), gx = W - gw - 16;
-    gauge(gx, y0 - 2, gw, W < 360 ? 'LOAD' : 'LOAD (MAX-Q)', loadK, 70, loadOpts);
-    if (st.stress > 0.02) { ctx.fillStyle = '#ff4d4d'; ctx.fillRect(gx, y0 + 7, gw * clamp(st.stress, 0, 1), 2); }
-    gauge(gx, y0 + 34, gw, W < 360 ? 'FUEL' : 'BOOSTER FUEL', res * 100, 100 * v.boosterProp / P.BOOSTER_PROP, resOpts);
-    drawEngines(W - 34, 44, 18, v, st.enginesOut);
+    const grd = ctx.createLinearGradient(0, 0, 0, 168); grd.addColorStop(0, 'rgba(11,18,32,.88)'); grd.addColorStop(1, 'rgba(11,18,32,0)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, W, 168);
+    text(A.countdown > 0 ? `T- 00:00:0${Math.ceil(A.countdown)}` : ts, 16, 28, 13, { mono: true, ls: 1.5, color: '#B7C0CC' });
+    text('STARSHIP ' + S.mission.name, W - 16, 28, 10, { align: 'right', ls: 2, color: '#B7C0CC' });
+    const cols = [16, W * 0.38, W * 0.68];
+    const nums = [[`${fmt(speed)}`, 'KM/H', 'SPEED'], [`${fmt(st.h / 1000, 1)}`, 'KM', 'ALT'], [`${Math.round(st.throttle * 100)}`, '%', 'THROTTLE']];
+    nums.forEach((n, i) => {
+      text(n[2], cols[i], 50, 10, { ls: 1.8, color: '#B7C0CC' });
+      text(n[0], cols[i], 78, W < 360 ? 22 : 26, { mono: true, color: '#F4F6F8', weight: 500 });
+      text(n[1], cols[i], 94, 10, { ls: 1.4, color: '#B7C0CC' });
+    });
+    const gw = W - 32;
+    gauge(16, 118, gw * 0.48, 'LOAD', loadK, 70, loadOpts);
+    if (st.stress > 0.02) { ctx.fillStyle = '#E0A060'; ctx.fillRect(16, 127, gw * 0.48 * clamp(st.stress, 0, 1), 2); }
+    gauge(16 + gw * 0.52, 118, gw * 0.48, 'BOOSTER FUEL', res * 100, 100 * v.boosterProp / P.BOOSTER_PROP, Object.assign({}, resOpts, { bandLabel: null }));
   } else {
   const by = H - 110;
   const grd = ctx.createLinearGradient(0, by - 50, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.85)'); ctx.fillStyle = grd; ctx.fillRect(0, by - 50, W, H - by + 50);
@@ -739,7 +665,11 @@ function ascentHUD() {
   text(`MAX-Q ${fmt(st.maxQ / 1000, 1)} kPa · Q ${fmt(st.q / 1000, 1)} kPa · ${fmt(st.accel || 0, 1)} G`, gx, by + 66, 10.5, { mono: true, color: '#9aa0a8' });
   drawEngines(W - Math.max(24, W * 0.05) - 36, by + 22, 34, v, st.enginesOut);
   }
-  coachDraw(ascentCoach(A, st, v, res), LS() ? H - 104 : narrow ? Math.min(H * 0.6, H - 150) : H * 0.17, narrow);
+  if (!narrow) coachDraw(ascentCoach(A, st, v, res), LS() ? H - 104 : H * 0.17, narrow);
+  else {
+    const c = ascentCoach(A, st, v, res);
+    if (c) text(c.t, 16, 164, 11, { ls: 1.2, color: c.c, weight: 600 });
+  }
   if (!TOUCH && !DEMO && !narrow && A.countdown <= 0 && !A.staged && !A.failed) text('↑/W THROTTLE +  ·  ↓/S THROTTLE −  ·  SPACE STAGE', W / 2, 24, 10, { align: 'center', ls: 2.5, color: '#8a8f98' });
 }
 
@@ -879,9 +809,9 @@ function caught() {
   const c = L.contact; L.x = 0; L.vx = 0; L.vy = 0; L.y = L.catchY; L.lit = false; L.thr = 0;
   const acc = clamp(100 - 30 * c.dx / L.win.x - 25 * c.dvy / L.win.vy - 20 * c.dvx / L.win.vx, 1, 100);
   L.acc = acc;
-  S.timeScale = 0.18; S.shake = 0.7; S.flash = 1; S.slowmo = 1.1;
-  banner('BOOSTER CAUGHT', `CATCH ACCURACY ${Math.round(acc)}%`, 4.5, '#ffffff');
-  for (let i = 0; i < 90; i++) { const a = rng() * Math.PI * 2, s = 40 + rng() * 220; particles.push({ wx: 0, wy: 100, x: 0, y: 0, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 1 + rng(), max: 2, r: 1 + rng() * 2, c: '255,230,170', spark: true }); }
+  S.timeScale = 0.18; S.shake = 0.18; S.flash = 0.35; S.slowmo = 1.1;
+  banner('BOOSTER CAUGHT', `CATCH ACCURACY ${Math.round(acc)}%`, 4.5, '#F4F6F8');
+  for (let i = 0; i < 18; i++) { particles.push({ wx: (Math.random() - 0.5) * 8, wy: 96 + Math.random() * 8, x: 0, y: 0, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 16, life: 1.4 + Math.random(), max: 2.2, r: 8 + Math.random() * 10, c: '183,192,204', vapor: true, spark: true }); }
   SND.play('clunk'); later(0.32, () => SND.play('sting'));
   later(3.8, () => (S.ship && (S.ship.orbit || (S.asc && S.asc.flaws.has('heat')))) ? startReentry() : finish({ kind: 'win' }));
 }
@@ -913,92 +843,85 @@ function LS() { return H < 500 && W > H; }
 function compactHUD() { return W < 700 || H < 500; }
 function pipRect() {
   if (LS()) { const h = Math.round(H - 90 - 118), w = Math.round(h * 0.9); return { x: W - w - 14, y: 88, w, h }; }
-  if (W < 700) { const w = Math.round(Math.min(W * 0.4, 190)); return { x: W - w - 10, y: 170, w, h: Math.round(w * 1.15) }; }
+  if (W < 700) { const w = Math.round(Math.min(W * 0.38, 168)); return { x: W - w - 10, y: 214, w, h: Math.round(w * 1.12) }; }
   const w = Math.round(clamp(H * 0.32, 160, 240)); return { x: W - w - Math.max(24, W * 0.05), y: Math.round(H * 0.33), w, h: Math.round(w * 1.12) };
 }
 // tower, arms, laser corridor, predicted touchdown and booster, for a given camera
 function drawCatchWorld(L, toS, sc, o = {}) {
   const [tx, ty] = toS(0, 0);
-  const tw = 12 * sc, th = 146 * sc;
-  ctx.save(); ctx.fillStyle = '#121519'; ctx.fillRect(tx - tw / 2, ty - th, tw, th);
-  ctx.strokeStyle = '#59606a'; ctx.lineWidth = Math.max(0.5, sc * 0.3);
-  for (let i = 0; i < 24; i++) { const y0 = ty - th * i / 24, y1 = ty - th * (i + 1) / 24; ctx.beginPath(); ctx.moveTo(tx - tw / 2, y0); ctx.lineTo(tx + tw / 2, y1); ctx.moveTo(tx + tw / 2, y0); ctx.lineTo(tx - tw / 2, y1); ctx.stroke(); }
-  ctx.strokeRect(tx - tw / 2, ty - th, tw, th); ctx.restore();
-  ctx.fillStyle = '#2b3037'; ctx.fillRect(tx - 16 * sc, ty - 22 * sc, 32 * sc, 4 * sc); ctx.fillRect(tx - 15 * sc, ty - 22 * sc, 3 * sc, 22 * sc); ctx.fillRect(tx + 12 * sc, ty - 22 * sc, 3 * sc, 22 * sc);
+  GFX.drawCatchTower(tx, ty, sc);
   const armY = 100, close = L.caught ? L.armClose : 0, gap = lerp(16, 5.6, close);
   const [, ay] = toS(0, armY);
   const aligned = Math.abs(L.x) <= L.win.x, pred = o.pred, predOk = pred && Math.abs(pred.x) <= L.win.x;
-  // laser guide + landing corridor straight up from the arms
   if (!L.done) {
-    const col = aligned ? '61,220,132' : '255,197,61';
+    const col = aligned ? '244,246,248' : '224,160,96';
     const top = o.clipTop || 0;
-    const g = ctx.createLinearGradient(0, ay, 0, top); g.addColorStop(0, `rgba(${col},.95)`); g.addColorStop(1, `rgba(${col},.15)`);
-    ctx.fillStyle = `rgba(${col},${o.pip ? 0.1 : 0.08})`; ctx.fillRect(tx - L.win.x * sc, top, 2 * L.win.x * sc, ay - top);
-    ctx.fillStyle = g; ctx.fillRect(tx - 0.75, top, 1.5, ay - top);
-    ctx.fillStyle = `rgba(${col},.35)`; ctx.fillRect(tx - L.win.x * sc - 0.5, top, 1, ay - top); ctx.fillRect(tx + L.win.x * sc - 0.5, top, 1, ay - top);
+    const guideTop = Math.max(top, compactHUD() ? 176 : 80);
+    ctx.strokeStyle = `rgba(${col},.85)`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(tx, guideTop); ctx.lineTo(tx, ay); ctx.stroke();
+    ctx.strokeStyle = `rgba(${col},.4)`;
+    ctx.beginPath(); ctx.moveTo(tx - L.win.x * sc, guideTop); ctx.lineTo(tx - L.win.x * sc, ay); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx + L.win.x * sc, guideTop); ctx.lineTo(tx + L.win.x * sc, ay); ctx.stroke();
   }
-  // chopsticks + arm targets
-  ctx.fillStyle = '#c9ced5';
-  ctx.fillRect(tx - tw / 2 - 2 * sc, ay - 4 * sc, tw + 4 * sc, 6 * sc);
-  ctx.fillRect(tx - gap * sc - 22 * sc, ay - 2.2 * sc, 22 * sc, 2.6 * sc);
-  ctx.fillRect(tx + gap * sc, ay - 2.2 * sc, 22 * sc, 2.6 * sc);
-  ctx.save();
-  const glow = L.caught || (!L.done && aligned);
-  if (glow) { ctx.shadowColor = '#3ddc84'; ctx.shadowBlur = o.pip ? 18 : 12; ctx.fillStyle = '#3ddc84'; } else ctx.fillStyle = L.done ? '#ffffff' : '#ffc53d';
-  const tW = Math.max(2, 1.6 * sc), tH = Math.max(5, 5 * sc);
-  ctx.fillRect(tx - gap * sc - tW, ay - tH * 0.7, tW, tH); ctx.fillRect(tx + gap * sc, ay - tH * 0.7, tW, tH);
-  ctx.restore();
+  GFX.drawArms(tx, ay, sc, close, aligned || L.caught);
   if (!L.done) {
     const ok = aligned && Math.abs(L.vy) <= L.win.vy && Math.abs(L.vx) <= L.win.vx;
-    ctx.strokeStyle = ok ? 'rgba(61,220,132,.9)' : 'rgba(255,255,255,.35)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.strokeStyle = ok ? 'rgba(244,246,248,.9)' : 'rgba(183,192,204,.4)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
     ctx.strokeRect(tx - (4.5 + L.win.x) * sc, ay - 14 * sc, (9 + 2 * L.win.x) * sc, 18 * sc); ctx.setLineDash([]);
     // predicted touchdown at arm height
     if (pred) {
       const [pxs] = toS(clamp(pred.x, -70, 70), armY), px = clamp(pxs, 8, W - 8), r = o.pip ? 7 : 6;
-      ctx.save(); ctx.strokeStyle = predOk ? '#3ddc84' : '#ffc53d'; ctx.lineWidth = 2;
+      ctx.save(); ctx.strokeStyle = predOk ? '#F4F6F8' : '#E0A060'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(px, ay - 9 * (o.pip ? 1.4 : 1) - r); ctx.lineTo(px + r, ay - 9 * (o.pip ? 1.4 : 1)); ctx.lineTo(px, ay - 9 * (o.pip ? 1.4 : 1) + r); ctx.lineTo(px - r, ay - 9 * (o.pip ? 1.4 : 1)); ctx.closePath(); ctx.stroke(); ctx.restore();
-      if (o.main && !o.pip) text('PREDICTED', px, ay - 9 - r - 5, 8.5, { align: 'center', ls: 1.5, color: predOk ? '#3ddc84' : '#ffc53d' });
+      if (o.main && !o.pip) text('PREDICTED', px, ay - 9 - r - 5, 8.5, { align: 'center', ls: 1.5, color: predOk ? '#F4F6F8' : '#E0A060' });
     }
   }
   // booster
   if (!L.exploded) {
     const [bx, byy] = toS(L.x, L.y);
     if (o.pip && !L.done) { // booster's own centreline down to the arms
-      ctx.save(); ctx.strokeStyle = aligned ? 'rgba(61,220,132,.9)' : 'rgba(255,255,255,.75)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.save(); ctx.strokeStyle = aligned ? 'rgba(244,246,248,.9)' : 'rgba(224,160,96,.8)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(bx, Math.max(o.clipTop || 0, Math.min(byy - 71 * sc, ay))); ctx.lineTo(bx, ay + 12); ctx.stroke(); ctx.restore();
     }
     const tilt = L.caught ? 0 : clamp(L.steer * 0.08 + L.vx * 0.006, -0.22, 0.22);
     ctx.save(); ctx.translate(bx, byy); ctx.rotate(tilt);
-    if (L.lit) drawFlame(sc, L.thr, 0.1, 5);
-    else if (L.sputter > 0 && o.main) { L.sputter -= 1 / 60; if (Math.random() < 0.45) drawFlame(sc, 0.3 + Math.random() * 0.4, 0.1, 4); }
-    drawBooster(sc, 1); ctx.restore();
+    if (L.lit) drawFlame(sc, L.thr, 0.02, 4.2, true);
+    else if (L.sputter > 0 && o.main) { L.sputter -= 1 / 60; if (Math.random() < 0.45) drawFlame(sc, 0.3 + Math.random() * 0.4, 0.02, 3.6, true); }
+    drawBooster(sc, { burn: !!L.lit }); ctx.restore();
     if (o.main && sc < 0.6) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(bx, byy - 36 * sc, 16, 0, Math.PI * 2); ctx.stroke(); }
   }
 }
 function landingDraw() {
   const L = S.land, compact = compactHUD(), hgt = L.y - L.catchY, pip = pipOn(L);
-  // camera: follow the booster when high; on approach (and if it's sinking slowly) keep the arms in frame
-  const top = Math.max(L.y + 80, 180);
-  let targetSc = clamp(H * 0.8 / (top + 20), 0.9, 4.2);
-  if (hgt < 720) targetSc = Math.min(targetSc, Math.max(0.4, H * (compact ? 0.5 : 0.56) / Math.max(60, L.y - 29)));
-  else if (L.lit && L.vy > -30) {
-    const room = Math.max(200, H - (compact ? 300 : 120));
-    targetSc = clamp(room / Math.max(200, L.y + 50), 0.2, 0.9);
+  const topSafe = compact ? 232 : 90;
+  const botSafe = H - (TOUCH ? 188 : 78);
+  const usable = Math.max(220, botSafe - topSafe);
+  let targetSc, gy;
+  if (L.caught) {
+    targetSc = usable / 148;
+    gy = botSafe + 28 * targetSc;
+  } else if (L.y > 460) {
+    targetSc = usable * 0.70 / 168;
+    gy = botSafe;
+  } else {
+    const span = Math.max(150, (L.y + 78) - 72);
+    targetSc = clamp(usable / span, 1.15, 4.6);
+    gy = botSafe + 18 * targetSc;
   }
-  L.cam.sc = lerp(L.cam.sc, targetSc, 0.08);
+  const settle = L.caught ? Math.sin(Math.min(1, L.settle || 0) * 2.4) * 5 * Math.max(0, 1 - (L.settle || 0) / 0.85) : 0;
+  L.cam.sc = lerp(L.cam.sc || targetSc, targetSc, L.caught ? 0.16 : 0.1);
   const sc = L.cam.sc;
-  const lowA = LS() ? 0.3 : W < 700 ? 0.28 : 0.2;
-  const anchor = H * lerp(lowA, W < 700 && !LS() ? 0.45 : 0.38, clamp((hgt - 300) / 300, 0, 1));
-  const gy = Math.max(H * (H < 500 ? 0.88 : 0.9), anchor + (L.y + 71) * sc);
+  gy += settle;
   const R = pipRect();
-  const colC = pip && (W < 700 || LS()) ? (R.x - 6) / 2 : W / 2;
+  const colC = pip && (W < 700 || LS()) ? (R.x - 6) / 2 : W * (compact ? 0.46 : 0.5);
   L.cam.cx = lerp(L.cam.cx == null ? colC : L.cam.cx, colC, 0.08);
-  const cx = L.cam.cx - clamp(L.x, -60, 60) * sc * 0.3;
+  const cx = L.cam.cx - clamp(L.x, -60, 60) * sc * 0.18;
   const toS = (x, y) => [cx + x * sc, gy - y * sc];
   drawSky(clamp(L.y * 6, 0, 30000));
-  ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, gy, W, H - gy);
-  ctx.fillStyle = '#071019'; const seaX = toS(220, 0)[0]; ctx.fillRect(seaX, gy, W - seaX, H - gy);
-  ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(0, gy, W, 1);
+  GFX.drawGulf(gy);
+  ctx.fillStyle = '#0a1018'; ctx.fillRect(0, gy, W, H - gy);
+  ctx.fillStyle = '#0c1824'; const seaX = toS(220, 0)[0]; ctx.fillRect(seaX, gy, W - seaX, H - gy);
+  ctx.fillStyle = 'rgba(183,192,204,.18)'; ctx.fillRect(0, gy, W, 1);
   const pred = L.done ? null : landingPredict(L);
   drawCatchWorld(L, toS, sc, { pred, main: true });
   // burn line (everyone); Jules adds a countdown
@@ -1006,42 +929,36 @@ function landingDraw() {
     const ba = burnAlt(L), [, my] = toS(0, ba);
     if (my > 0 && my < H) {
       const now = L.y <= ba;
-      ctx.strokeStyle = now ? 'rgba(61,220,132,.95)' : 'rgba(159,211,255,.8)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, my); ctx.lineTo(W, my); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = now ? 'rgba(244,246,248,.9)' : 'rgba(183,192,204,.7)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, my); ctx.lineTo(W, my); ctx.stroke(); ctx.setLineDash([]);
       const secs = has('jules') ? ` · ${fmt(Math.max(0, (L.y - ba) / Math.max(1, -L.vy)), 1)} s` : '';
-      text(`BURN LINE${secs}`, 12, my - 6, 10, { ls: 3, color: now ? '#3ddc84' : '#9fd3ff' });
+      text(`BURN LINE${secs}`, 12, my - 6, 10, { ls: 3, color: now ? '#F4F6F8' : '#B7C0CC' });
     }
   }
   drawParticles(toS);
   if (toS(0, 146)[1] > H - 40 && !L.done) {
     const mx = clamp(toS(0, 0)[0], 60, W - 60);
-    text(`▼ TOWER ${fmt(L.y - L.catchY)} m`, mx, H - (TOUCH ? 140 : 64), 12, { align: 'center', ls: 3, color: '#9fd3ff' });
+    text(`TOWER ${fmt(L.y - L.catchY)} m`, mx, H - (TOUCH ? 140 : 64), 12, { align: 'center', ls: 3, color: '#B7C0CC' });
   }
-  // big vertical-speed readout next to the arms on final approach
-  if (!L.done && hgt < 650) {
-    const [ax, ay] = toS(0, 100);
-    const pipBlock = pip ? pipRect() : null;
-    let bugX = ax + Math.max(36, L.win.x * sc + 18), bugY = ay - 8;
-    if (pipBlock && bugX + 180 > pipBlock.x) bugX = Math.min(ax - 18, pipBlock.x - 12) - 200;
-    drawSpeedBug(bugX, bugY, L);
+  if (L.lit && !L.done) {
+    const [bx, byy] = toS(L.x, L.y);
+    GFX.engineLight(bx, byy + 6 * sc, L.thr, 48 * sc);
   }
-  if (!L.caught) { if (pip) drawPip(L, pred, R); landingHUD(pred); coachDraw(landingCoach(L), compact ? (LS() ? H - 100 : Math.min(H * 0.56, H - 200)) : H * 0.2, compact); }
-  else if (W >= 700) text('UNOFFICIAL FAN GAME · NOT AFFILIATED WITH OR ENDORSED BY SPACEX', W / 2, 40, 11, { align: 'center', ls: 3, color: '#c9cdd4' });
-  else { text('UNOFFICIAL FAN GAME', W / 2, 36, 10, { align: 'center', ls: 3, color: '#c9cdd4' }); text('NOT AFFILIATED WITH OR ENDORSED BY SPACEX', W / 2, 52, 9, { align: 'center', ls: 1.5, color: '#c9cdd4' }); }
+  if (!L.caught) { if (pip) drawPip(L, pred, R); landingHUD(pred); if (!compact) coachDraw(landingCoach(L), H * 0.18, compact); }
 }
 function speedState(L) {
   const spd = Math.abs(L.vy), limit = L.win.vy, over = spd - limit;
-  if (L.vy > 1.5) return { spd, limit, tone: 'up', color: '#ffc53d', coach: 'EASE THROTTLE' };
-  if (spd <= limit) return { spd, limit, tone: 'ok', color: '#3ddc84', coach: 'SLOW ENOUGH' };
+  if (L.vy > 1.5) return { spd, limit, tone: 'up', color: '#E0A060', coach: 'EASE THROTTLE' };
+  if (spd <= limit) return { spd, limit, tone: 'ok', color: '#F4F6F8', coach: 'SLOW ENOUGH' };
   const close = over <= Math.max(3.5, limit * 0.3);
   const hold = L.lit ? 'TOO FAST: HOLD BURN' : 'TOO FAST: LIGHT BURN';
-  return { spd, limit, tone: close ? 'close' : 'hot', color: close ? '#ffc53d' : '#ff4d4d', coach: hold };
+  return { spd, limit, tone: close ? 'close' : 'hot', color: '#E0A060', coach: hold };
 }
 function landingCoach(L) {
   if (!L || L.done) return null;
   const h = L.y - L.catchY, st = speedState(L);
   if (!L.everLit) {
-    if (L.igniteCued || L.y <= burnAlt(L)) return { t: TOUCH ? 'HOLD THROTTLE + TO LIGHT THE BURN' : 'HOLD ↑ TO LIGHT THE BURN', c: '#3ddc84', pulse: true };
-    return h < 700 ? { t: 'BURN LINE AHEAD', c: '#9fd3ff' } : null;
+    if (L.igniteCued || L.y <= burnAlt(L)) return { t: TOUCH ? 'HOLD THROTTLE + TO LIGHT THE BURN' : 'HOLD ↑ TO LIGHT THE BURN', c: '#F4F6F8', pulse: true };
+    return h < 700 ? { t: 'BURN LINE AHEAD', c: '#B7C0CC' } : null;
   }
   if (h > 500 && st.tone === 'ok') return null;
   return { t: st.coach, c: st.color, pulse: st.tone !== 'ok' };
@@ -1076,7 +993,7 @@ function drawPip(L, pred, R) {
   const fade = clamp((320 - (L.y - L.catchY)) / 40, 0, 1);
   ctx.save(); ctx.globalAlpha = fade;
   rr(R.x, R.y, R.w, R.h, 10); ctx.save(); ctx.clip();
-  const g = ctx.createLinearGradient(0, R.y, 0, R.y + R.h); g.addColorStop(0, '#16203a'); g.addColorStop(1, '#3a3346'); ctx.fillStyle = g; ctx.fillRect(R.x, R.y, R.w, R.h);
+  const g = ctx.createLinearGradient(0, R.y, 0, R.y + R.h); g.addColorStop(0, '#0B1220'); g.addColorStop(1, '#152033'); ctx.fillStyle = g; ctx.fillRect(R.x, R.y, R.w, R.h);
   const psc = R.w / 40, pcx = R.x + R.w / 2, aySc = R.y + R.h * 0.62, pgy = aySc + 100 * psc;
   const toP = (x, y) => [pcx + x * psc, pgy - y * psc];
   drawCatchWorld(L, toP, psc, { pred, pip: true, clipTop: R.y });
@@ -1089,11 +1006,11 @@ function drawPip(L, pred, R) {
   ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(R.x, R.y + R.h - 62, R.w, 62);
   text(`↓ ${fmt(st.spd, 1)} / ${fmt(st.limit, 1)} m/s`, R.x + 9, R.y + R.h - 40, fs, { mono: true, color: st.color, weight: 600 });
   text(st.coach, R.x + 9, R.y + R.h - 24, 10.5, { color: st.color, weight: 600, ls: 1, alpha: st.tone === 'ok' ? 1 : 0.7 + 0.3 * Math.sin(S.t * 9) });
-  text(`OFFSET ${L.x >= 0 ? '+' : ''}${fmt(L.x, 1)} m`, R.x + 9, R.y + R.h - 8, 10, { mono: true, color: aligned ? '#3ddc84' : '#ffc53d', weight: 600 });
+  text(`OFFSET ${L.x >= 0 ? '+' : ''}${fmt(L.x, 1)} m`, R.x + 9, R.y + R.h - 8, 10, { mono: true, color: aligned ? '#F4F6F8' : '#E0A060', weight: 600 });
   ctx.restore();
-  ctx.strokeStyle = aligned ? 'rgba(61,220,132,.9)' : 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; rr(R.x, R.y, R.w, R.h, 10); ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(R.x + 8, R.y + 8, 78, 16);
-  text('● ARMS CAM', R.x + 13, R.y + 20, 9.5, { ls: 1.5, color: '#ff6b6b', weight: 600 });
+  ctx.strokeStyle = '#F4F6F8'; ctx.lineWidth = 1.5; rr(R.x, R.y, R.w, R.h, 4); ctx.stroke();
+  ctx.fillStyle = 'rgba(11,18,32,.72)'; ctx.fillRect(R.x + 8, R.y + 8, 78, 16);
+  text('ARMS CAM', R.x + 13, R.y + 20, 9.5, { ls: 1.5, color: '#F4F6F8', weight: 600 });
   ctx.restore();
 }
 // horizontal offset indicator: tower centre, catch window, booster ▼, predicted ◆, drift and wind arrows
@@ -1101,37 +1018,36 @@ function offsetBar(L, pred, x, y, w) {
   const RNG = 30, k = w / (2 * RNG), cx = x + w / 2, aligned = Math.abs(L.x) <= L.win.x;
   ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(x, y, w, 4);
   for (let m = -RNG; m <= RNG; m += 10) ctx.fillRect(cx + m * k - 0.5, y - 2, 1, 8);
-  ctx.fillStyle = 'rgba(61,220,132,.55)'; ctx.fillRect(cx - L.win.x * k, y - 3, 2 * L.win.x * k, 10);
+  ctx.fillStyle = 'rgba(244,246,248,.35)'; ctx.fillRect(cx - L.win.x * k, y - 3, 2 * L.win.x * k, 10);
   ctx.fillStyle = '#fff'; ctx.fillRect(cx - 1, y - 6, 2, 16);
-  if (pred) { const p = clamp(cx + pred.x * k, x, x + w), ok = Math.abs(pred.x) <= L.win.x; ctx.strokeStyle = ok ? '#3ddc84' : '#ffc53d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p, y - 4); ctx.lineTo(p + 6, y + 2); ctx.lineTo(p, y + 8); ctx.lineTo(p - 6, y + 2); ctx.closePath(); ctx.stroke(); }
+  if (pred) { const p = clamp(cx + pred.x * k, x, x + w), ok = Math.abs(pred.x) <= L.win.x; ctx.strokeStyle = ok ? '#F4F6F8' : '#E0A060'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(p, y - 4); ctx.lineTo(p + 6, y + 2); ctx.lineTo(p, y + 8); ctx.lineTo(p - 6, y + 2); ctx.closePath(); ctx.stroke(); }
   const b = clamp(cx + L.x * k, x, x + w);
-  ctx.fillStyle = aligned ? '#3ddc84' : '#ffc53d'; ctx.beginPath(); ctx.moveTo(b - 7, y - 13); ctx.lineTo(b + 7, y - 13); ctx.lineTo(b, y - 3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = aligned ? '#F4F6F8' : '#E0A060'; ctx.beginPath(); ctx.moveTo(b - 7, y - 13); ctx.lineTo(b + 7, y - 13); ctx.lineTo(b, y - 3); ctx.closePath(); ctx.fill();
   // drift arrow (side speed) from the booster marker
   const dl = clamp(L.vx * k * 1.5, -w / 3, w / 3);
-  if (Math.abs(dl) > 3) { ctx.strokeStyle = Math.abs(L.vx) <= L.win.vx ? '#3ddc84' : '#ffc53d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b, y - 18); ctx.lineTo(b + dl, y - 18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(b + dl, y - 18); ctx.lineTo(b + dl - Math.sign(dl) * 5, y - 22); ctx.lineTo(b + dl - Math.sign(dl) * 5, y - 14); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); }
+  if (Math.abs(dl) > 3) { ctx.strokeStyle = Math.abs(L.vx) <= L.win.vx ? '#F4F6F8' : '#E0A060'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(b, y - 18); ctx.lineTo(b + dl, y - 18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(b + dl, y - 18); ctx.lineTo(b + dl - Math.sign(dl) * 5, y - 22); ctx.lineTo(b + dl - Math.sign(dl) * 5, y - 14); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); }
   const wa = windAccel(L), arrow = wa > 0 ? '→' : '←';
-  text(`WIND ${arrow} ${S.wx.wind} KT`, x, y + 22, 9.5, { ls: 1.5, mono: true, color: '#9fd3ff' });
+  text(`WIND ${arrow} ${S.wx.wind} KT`, x, y + 22, 9.5, { ls: 1.5, mono: true, color: '#B7C0CC' });
   text('▼ BOOSTER  ◆ PREDICTED', x + w, y + 22, 9.5, { align: 'right', ls: 1, color: '#9aa0a8' });
 }
 function landingHUD(pred) {
   const L = S.land, alt = L.y - L.catchY, st = speedState(L);
   const xOk = Math.abs(L.x) <= L.win.x, hOk = Math.abs(L.vx) <= L.win.vx;
-  const okc = ok => ok == null ? '#fff' : ok ? '#3ddc84' : '#ffc53d';
+  const okc = ok => ok == null ? '#F4F6F8' : ok ? '#F4F6F8' : '#E0A060';
   if (compactHUD()) {
     const landscape = LS();
-    const hb = landscape ? 84 : 160;
-    const grd = ctx.createLinearGradient(0, 0, 0, hb + 20); grd.addColorStop(0, 'rgba(0,0,0,.85)'); grd.addColorStop(0.8, 'rgba(0,0,0,.6)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, W, hb + 20);
-    const cell = (k, v, x, y, col) => { text(k, x, y - 14, 8.5, { ls: 1.8, color: '#9aa0a8' }); text(v, x, y + 2, 15, { mono: true, color: col || '#fff', weight: 600 }); };
-    const items = [['ALT TO ARMS', `${fmt(Math.max(0, alt))} m`, '#fff'], ['VERT SPEED', `↓ ${fmt(st.spd, 1)} / ${fmt(st.limit, 1)}`, st.color], ['OFFSET', `${L.x >= 0 ? '+' : ''}${fmt(L.x, 1)} m`, okc(xOk)], ['SIDE DRIFT', `${fmt(L.vx, 1)} m/s`, okc(hOk)]];
+    const hb = landscape ? 84 : 168;
+    const grd = ctx.createLinearGradient(0, 0, 0, hb + 16); grd.addColorStop(0, 'rgba(11,18,32,.9)'); grd.addColorStop(1, 'rgba(11,18,32,0)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, W, hb + 16);
+    const cell = (k, v, x, y, col) => { text(k, x, y - 16, 10, { ls: 1.6, color: '#B7C0CC' }); text(v, x, y + 8, 24, { mono: true, color: col || '#F4F6F8', weight: 500 }); };
+    const items = [['ALT TO ARMS', `${fmt(Math.max(0, alt))} m`, '#F4F6F8'], ['VERT SPEED', `↓ ${fmt(st.spd, 1)}`, st.color], ['OFFSET', `${L.x >= 0 ? '+' : ''}${fmt(L.x, 1)} m`, okc(xOk)]];
     if (landscape) {
-      const cw = (W - 90) / 4; items.forEach((it, i) => cell(it[0], it[1], 14 + i * cw, 30, it[2]));
-      offsetBar(L, pred, 22, 62, W * 0.5);
-      gauge(W * 0.6, 62, W * 0.3, 'LANDING PROPELLANT', L.fuel, Math.max(L.fuel0, 1), { right: `${fmt(L.fuel, 1)} s`, color: L.fuel < 3 ? '#ff4d4d' : '#fff' });
+      const cw = (W - 90) / 3; items.forEach((it, i) => cell(it[0], it[1], 14 + i * cw, 32, it[2]));
+      text(`WIND ${S.wx.wind} KT  ·  DRIFT ${fmt(L.vx, 1)} m/s  ·  LIMIT ${fmt(st.limit, 1)} m/s  ·  ${st.coach}`, 14, 68, 11, { ls: 1, color: '#B7C0CC' });
     } else {
-      const c2 = W * 0.47;
-      items.forEach((it, i) => cell(it[0], it[1], i % 2 ? c2 : 14, i < 2 ? 32 : 66, it[2]));
-      offsetBar(L, pred, 22, 98, W - 44);
-      gauge(14, 152, W - 28, 'LANDING PROPELLANT', L.fuel, Math.max(L.fuel0, 1), { right: `${fmt(L.fuel, 1)} s`, color: L.fuel < 3 ? '#ff4d4d' : '#fff' });
+      items.forEach((it, i) => cell(it[0], it[1], 14 + i * (W / 3), 36, it[2]));
+      text(`WIND ${S.wx.wind} KT   DRIFT ${fmt(L.vx, 1)} m/s   ${st.coach}`, 14, 78, 11, { ls: 0.8, color: st.tone === 'ok' ? '#B7C0CC' : '#E0A060' });
+      offsetBar(L, pred, 22, 108, W - 44);
+      gauge(14, 156, W - 28, 'LANDING PROPELLANT', L.fuel, Math.max(L.fuel0, 1), { right: `${fmt(L.fuel, 1)} s`, color: L.fuel < 3 ? '#E0A060' : '#F4F6F8' });
     }
     return;
   }
@@ -1153,52 +1069,53 @@ function landingHUD(pred) {
 
 // ---------------------------------------------------------------- PARTICLES, BANNERS, FX
 function drawParticles(toS) {
-  for (const p of particles) {
-    let x = p.x, y = p.y;
-    if (p.spark && toS) { const s = toS(p.wx, p.wy); x = s[0] + p.x; y = s[1] + p.y; }
-    if (p.spark && !toS) continue;
-    if (!toS && p.wy != null && S.asc && S.scene === 'ascent') y += (S.asc.st.h - p.wy) * (H * 0.42 / 124);
-    const a = clamp(p.life / p.max, 0, 1);
-    ctx.globalAlpha = p.smoke ? a * 0.25 : a; ctx.fillStyle = `rgb(${p.c})`;
-    ctx.beginPath(); ctx.arc(x, y, p.smoke ? p.r * (2 - a) : p.r, 0, Math.PI * 2); ctx.fill();
+  if (S.scene === 'ascent' && S.asc && S.asc.view) {
+    for (const p of particles) {
+      if (p.wy != null && p.spawnGy == null) p.spawnGy = p.y + (p.wy ? 0 : 0);
+    }
   }
-  ctx.globalAlpha = 1;
+  const mapped = particles.map(p => {
+    const q = Object.assign({}, p);
+    if (!toS && p.wy != null && S.asc && S.scene === 'ascent' && S.asc.view) q.y = p.y + (S.asc.view.gy - (p.baseGy || p.y));
+    return q;
+  });
+  GFX.drawParticles(toS ? particles : mapped, toS, null);
 }
 function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.life -= dt; if (p.life <= 0) { particles.splice(i, 1); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; if (p.spark) p.vy += 120 * dt; p.vx *= 1 - dt * 0.8; p.vy *= 1 - dt * (p.smoke ? 0.8 : 0.3); }
-  if (particles.length > 1500) particles.splice(0, particles.length - 1500);
+  if (particles.length > 220) particles.splice(0, particles.length - 220);
 }
 function drawBanners(dt) {
   S.banners.forEach((b, i) => {
     b.life -= dt; const age = b.dur - b.life; const a = clamp(Math.min(age * 4, b.life * 2), 0, 1);
-    const y = (S.scene === 'landing' && !(S.land && S.land.caught)) ? H * 0.62 : LS() ? H * 0.5 : H * 0.32;
+    const narrowFlight = (W < 700 || H < 500) && S.screen === 'none';
+    if (narrowFlight && S.scene === 'ascent' && b.t !== 'RAPID UNSCHEDULED DISASSEMBLY' && b.t !== 'HOT STAGING' && b.t !== 'STAGE SEPARATION') return;
+    const y = narrowFlight ? (S.land && S.land.caught ? 118 : 146) : (S.scene === 'landing' && !(S.land && S.land.caught)) ? H * 0.22 : H * 0.28;
     const big = b.t === 'BOOSTER CAUGHT';
-    const size = big ? Math.min(W * 0.085, 92, H * 0.16) : Math.min(W * 0.045, 40, H * 0.08);
+    const size = big ? Math.min(W * 0.07, 36, H * 0.07) : Math.min(W * 0.034, 16, H * 0.03);
     ctx.save(); ctx.font = `300 ${size}px Helvetica Neue, Helvetica, Arial, sans-serif`; spacing(big ? 14 : 8);
     const tw = ctx.measureText(b.t).width; ctx.restore();
     const fit = Math.min(1, (W * 0.9) / Math.max(1, tw));
     const scale = (big ? 1 + Math.max(0, 0.25 - age * 0.8) : 1) * fit;
     ctx.save(); ctx.translate(W / 2, y); ctx.scale(scale, scale);
-    if (big) { ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = 30; }
-    text(b.t, 0, 0, size, { align: 'center', ls: big ? 14 : 8, weight: big ? 300 : 300, color: b.color || '#fff', alpha: a });
+    text(b.t, 0, 0, size, { align: 'center', ls: big ? 8 : 4, weight: 400, color: b.color || '#F4F6F8', alpha: a });
     ctx.restore();
-    if (b.sub) { let ss = big ? 16 : 13; ctx.save(); spacing(4); for (; ss > 9; ss -= 0.5) { ctx.font = `400 ${ss}px Helvetica Neue, Helvetica, Arial, sans-serif`; if (ctx.measureText(b.sub).width < W - 20) break; } ctx.restore();
-      text(b.sub, W / 2, y + size * 0.55 + 18, ss, { align: 'center', ls: 4, color: '#c9cdd4', alpha: a }); }
+    if (b.sub && !narrowFlight) { let ss = big ? 16 : 13; ctx.save(); spacing(4); for (; ss > 9; ss -= 0.5) { ctx.font = `400 ${ss}px Helvetica Neue, Helvetica, Arial, sans-serif`; if (ctx.measureText(b.sub).width < W - 20) break; } ctx.restore();
+      text(b.sub, W / 2, y + size * 0.55 + 18, ss, { align: 'center', ls: 4, color: '#B7C0CC', alpha: a }); }
   });
   S.banners = S.banners.filter(b => b.life > 0);
 }
 
 // ---------------------------------------------------------------- PAD SCENE (title backdrop)
 function padDraw() {
-  drawSky(0);
-  const portrait = W < H; const sc = (portrait ? H * 0.34 : H * 0.5) / 146; const gy = H * 0.86, rx = W > 900 ? W * 0.86 : portrait ? W * 0.8 : W * 0.75;
-  ctx.fillStyle = 'rgba(255,170,110,.07)'; ctx.fillRect(0, gy - 60, W, 60);
-  drawPad(rx, gy, sc); drawTowerSide(rx - 24 * sc, gy, sc);
-  ctx.fillStyle = '#9aa1aa'; ctx.fillRect(rx - 18 * sc, gy - 112 * sc, 12 * sc, 2.4 * sc);
+  GFX.drawTitleSky();
+  const lay = GFX.padLayout();
+  const sc = lay.sc, gy = lay.gy, rx = lay.rx;
+  drawPad(rx, gy, sc); drawTowerSide(lay.towerX, gy, sc, 0, rx);
   ctx.save(); ctx.translate(rx, gy - 22 * sc); drawBooster(sc); ctx.translate(0, -73 * sc); drawShip(sc); ctx.restore();
-  // venting
-  if (Math.random() < 0.5) particles.push({ x: rx + (rng() - 0.5) * 10 * sc, y: gy - 22 * sc - rng() * 60 * sc, vx: (rng() - 0.3) * 20, vy: -5 - rng() * 10, life: 3, max: 3, r: 6 + rng() * 10, c: '230,232,236', smoke: true });
+  GFX.drawPadArms(lay.towerX, gy, sc, rx, 'front');
+  if (Math.random() < 0.35) particles.push({ x: rx + 6 * sc + (rng() - 0.5) * 4 * sc, y: gy - 40 * sc - rng() * 30 * sc, vx: 8 + rng() * 16, vy: -4 - rng() * 8, life: 2.4, max: 2.4, r: 4 + rng() * 6, c: '183,192,204', smoke: true });
   drawParticles();
 }
 
@@ -1282,11 +1199,8 @@ function finish(r) {
   btn('SHARE ON X', 'share', () => shareX());
   btn('TITLE', '', () => show('title'));
   saveScore(S.result);
-  boardTab = 'world';
-  if (worldState.status !== 'ok') worldState.status = 'loading';
   renderBoard('#board');
   show('result');
-  refreshWorld(true);
 }
 function scrollToFlaw() { setTimeout(() => { const el = document.querySelector('.opt-group.flaw'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 30); }
 function shareText() {
@@ -1302,12 +1216,8 @@ function shareX() {
   S.shareUrl = url;
   if (!CAPTURE) window.open(url, '_blank', 'noopener');
 }
-// Local scores stay in localStorage. Worldwide scores go to LEADERBOARD_URL (current UTC month).
-const BOARD_KEY = 'ctb-board', BOARD_MAX = 20, NAME_KEY = 'ctb-name', POSTED_KEY = 'ctb-posted';
-let boardTab = 'world';
-let worldState = { status: 'idle', scores: [], season: '', error: false };
-let wakePromise = null;
-let editingName = false;
+// Scores stay on this device. The worldwide board is retired.
+const BOARD_KEY = 'ctb-board', BOARD_MAX = 20;
 function localDay() {
   const n = new Date();
   return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
@@ -1318,14 +1228,6 @@ function boardDate(iso) {
   return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function loadName() { try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch (e) { return ''; } }
-function saveName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
-function postedIds() { try { return JSON.parse(localStorage.getItem(POSTED_KEY) || '[]'); } catch (e) { return []; } }
-function markPosted(id) {
-  if (!id) return;
-  const a = postedIds();
-  if (!a.includes(id)) { a.push(id); try { localStorage.setItem(POSTED_KEY, JSON.stringify(a.slice(-80))); } catch (e) {} }
-}
 function loadBoard() { try { return JSON.parse(localStorage.getItem(BOARD_KEY) || '[]'); } catch (e) { return []; } }
 function saveScore(r) {
   const entry = { score: r.score, acc: r.acc, outcome: r.kind === 'win' ? (r.perfect ? 'PERFECT' : 'CAUGHT') : r.kind === 'divert' ? 'DIVERT' : 'RUD', mission: S.mission.name, date: localDay(), id: Date.now() + '-' + Math.floor(rng() * 1e6) };
@@ -1337,59 +1239,6 @@ function saveScore(r) {
   catch (e) { S.boardError = true; }
   S.lastEntry = entry.id;
 }
-function wakeBoard() {
-  if (!LEADERBOARD_URL) return Promise.resolve(false);
-  if (wakePromise) return wakePromise;
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 60000);
-  wakePromise = fetch(LEADERBOARD_URL + '/health', { signal: ctrl.signal })
-    .then(r => r.ok)
-    .catch(() => false)
-    .then(ok => { if (!ok) wakePromise = null; return ok; })
-    .finally(() => clearTimeout(t));
-  return wakePromise;
-}
-function fetchWorld() {
-  if (!LEADERBOARD_URL) { worldState = { status: 'error', scores: [], season: '', error: true }; return Promise.resolve(); }
-  worldState = Object.assign({}, worldState, { status: 'loading' });
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 45000);
-  return wakeBoard().then(() => fetch(LEADERBOARD_URL + '/scores', { signal: ctrl.signal }))
-    .then(r => { if (!r.ok) throw new Error('bad'); return r.json(); })
-    .then(data => { worldState = { status: 'ok', scores: data.scores || [], season: data.season || '', error: false }; })
-    .catch(() => { worldState = { status: 'error', scores: worldState.scores || [], season: worldState.season || '', error: true }; })
-    .finally(() => clearTimeout(t));
-}
-function postScore(entry, name) {
-  if (!LEADERBOARD_URL || !entry || !name) return Promise.resolve(false);
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 45000);
-  return wakeBoard().then(() => fetch(LEADERBOARD_URL + '/scores', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, score: entry.score, acc: entry.acc, outcome: entry.outcome, mission: entry.mission }),
-    signal: ctrl.signal
-  })).then(async r => {
-    if (r.ok) {
-      const data = await r.json().catch(() => ({}));
-      markPosted(entry.id);
-      if (data.id) S.lastWorldId = data.id;
-      S.boardPostError = null;
-      return true;
-    }
-    const data = await r.json().catch(() => ({}));
-    S.boardPostError = data.error || 'Could not post that score.';
-    return false;
-  }).catch(() => { S.boardPostError = null; return false; })
-    .finally(() => clearTimeout(t));
-}
-function refreshWorld(postLatest) {
-  const name = loadName();
-  const latest = loadBoard().find(e => e.id === S.lastEntry);
-  const chain = (postLatest && name && latest && !postedIds().includes(latest.id))
-    ? postScore(latest, name) : Promise.resolve(false);
-  return chain.then(() => fetchWorld()).then(() => renderOpenBoards());
-}
 function renderOpenBoards() {
   const result = document.getElementById('s-result');
   const scores = document.getElementById('s-scores');
@@ -1397,65 +1246,23 @@ function renderOpenBoards() {
   if (scores && scores.classList.contains('active')) renderBoard('#scores-board', { heading: false });
 }
 function rowHTML(e, mine) {
-  const who = e.name ? '<b>' + esc(e.name) + '</b> · ' : '';
-  return '<li class="' + (mine ? 'me' : '') + '"><span class="sc">' + fmt(e.score) + '</span><span class="out">' + who + esc(e.outcome) + (e.acc != null ? ' · ' + e.acc + '%' : '') + '</span><span class="meta">' + esc(e.mission) + ' · ' + esc(boardDate(e.date)) + '</span></li>';
-}
-function isMineWorld(e) {
-  if (S.lastWorldId && e.id === S.lastWorldId) return true;
-  const last = loadBoard().find(x => x.id === S.lastEntry);
-  const n = loadName();
-  return !!(last && n && e.name && e.name.toLowerCase() === n.toLowerCase() && e.score === last.score && e.outcome === last.outcome);
+  return '<li class="' + (mine ? 'me' : '') + '"><span class="sc">' + fmt(e.score) + '</span><span class="out">' + esc(e.outcome) + (e.acc != null ? ' · ' + e.acc + '%' : '') + '</span><span class="meta">' + esc(e.mission) + ' · ' + esc(boardDate(e.date)) + '</span></li>';
 }
 function boardHTML(opts) {
-  const name = loadName();
   const local = loadBoard();
-  const tab = boardTab === 'device' ? 'device' : 'world';
-  const tabs = '<div class="board-tabs"><button type="button" data-board-tab="world" class="' + (tab === 'world' ? 'on' : '') + '">THIS MONTH</button><button type="button" data-board-tab="device" class="' + (tab === 'device' ? 'on' : '') + '">THIS DEVICE</button></div>';
   let heading = '';
-  if (!(opts && opts.heading === false)) heading = tab === 'world' ? "<h3>THIS MONTH'S LEADERBOARD</h3>" : '<h3>SCORES ON THIS DEVICE</h3>';
+  if (!(opts && opts.heading === false)) heading = '<h3>SCORES ON THIS DEVICE</h3>';
   let mid = '';
-  if (tab === 'world') {
-    if (!name || editingName) mid += '<form class="pilot-row"><input id="pilot-name" name="pilot" maxlength="16" placeholder="YOUR NAME" autocomplete="nickname" enterkeyhint="done" value="' + esc(name) + '"><button type="submit" class="btn primary">POST</button></form>';
-    else mid += '<div class="pilot-who">Posting as <b style="color:#fff">' + esc(name) + '</b> · <button type="button" data-edit-name>change</button></div>';
-    if (S.boardPostError) mid += '<p class="muted board-status">' + esc(S.boardPostError) + '</p>';
-    if (worldState.status === 'loading' || worldState.status === 'idle') mid += '<p class="muted board-status">Loading worldwide scores…</p>';
-    else if (worldState.status === 'error' && !(worldState.scores && worldState.scores.length)) mid += '<p class="muted board-status">Worldwide scores are waking up or unavailable. Your score is saved on this device.</p>';
-    if (worldState.scores && worldState.scores.length) mid += '<ol>' + worldState.scores.map(e => rowHTML(e, isMineWorld(e))).join('') + '</ol>';
-    else if (worldState.status === 'ok') mid += '<p class="muted board-status">No worldwide scores this month yet. Finish a flight and post yours.</p>';
-    mid += '<div class="muted board-note">' + esc(worldState.season || "This month's season") + '. The board resets each month. Scores on this device stay on this phone or browser.</div>';
-  } else {
-    if (S.boardError) mid += '<p class="muted">Scores couldn\'t be saved on this device. They may be blocked in private browsing.</p>';
-    else if (!local.length) mid += '<p class="muted">No flights on this device yet. Finish a launch and your score will show up here.</p>';
-    else mid += '<ol>' + local.map(e => rowHTML(e, e.id === S.lastEntry)).join('') + '</ol>';
-    mid += '<div class="muted board-note">These scores stay on this phone or browser.</div>';
-  }
-  return heading + tabs + mid;
+  if (S.boardError) mid += '<p class="muted">Scores couldn\'t be saved on this device. They may be blocked in private browsing.</p>';
+  else if (!local.length) mid += '<p class="muted">No flights on this device yet. Finish a launch and your score will show up here.</p>';
+  else mid += '<ol>' + local.map(e => rowHTML(e, e.id === S.lastEntry)).join('') + '</ol>';
+  mid += '<div class="muted board-note">These scores stay on this phone or browser.</div>';
+  return heading + mid;
 }
 function renderBoard(sel, opts) {
   const el = $(sel || '#board'); if (!el) return;
   el.innerHTML = boardHTML(opts);
   el.classList.remove('hidden-board');
-}
-if (!window.__boardBound) {
-  window.__boardBound = true;
-  document.addEventListener('click', e => {
-    const tab = e.target.closest('[data-board-tab]');
-    if (tab) { boardTab = tab.dataset.boardTab; renderOpenBoards(); return; }
-    if (e.target.closest('[data-edit-name]')) { editingName = true; renderOpenBoards(); }
-  });
-  document.addEventListener('submit', e => {
-    const form = e.target.closest('.pilot-row');
-    if (!form) return;
-    e.preventDefault();
-    const input = form.querySelector('input');
-    const raw = (input && input.value || '').replace(/\s+/g, ' ').trim().slice(0, 16);
-    if (!raw) { if (input) input.focus(); return; }
-    saveName(raw);
-    editingName = false;
-    S.boardPostError = null;
-    renderOpenBoards();
-    refreshWorld(true);
-  });
 }
 
 // ---------------------------------------------------------------- INPUT
@@ -1515,11 +1322,11 @@ function tick(rdt) {
   ctx.restore();
   drawBanners(rdt);
   if (S.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${clamp(S.flash, 0, 1) * 0.85})`; ctx.fillRect(0, 0, W, H); S.flash -= rdt * 1.6; }
-  if (S.scene === 'landing' && S.land && S.land.caught) { ctx.strokeStyle = `rgba(255,255,255,${0.25 + 0.2 * Math.sin(S.t * 3)})`; ctx.lineWidth = 2; ctx.strokeRect(16, 16, W - 32, H - 32); }
   if (DEMO && W >= 700 && S.screen === 'none' && !(S.land && S.land.caught)) text('CHOPSTICKS · UNOFFICIAL FAN GAME', 18, 26, 10, { ls: 3, color: '#9aa0a8' });
   if (S.screen === 'build') { if (S.kitFlash && S.kitFlash.t > 0) S.kitFlash.t -= rdt; drawKit(); }
   const flying = S.screen === 'none' && (S.scene === 'ascent' || S.scene === 'landing');
-  document.body.dataset.flight = flying ? S.scene : '';
+  if (flying) document.body.dataset.flight = S.scene;
+  else delete document.body.dataset.flight;
   touchSync();
   engineSound();
 }
@@ -1527,7 +1334,7 @@ let last = performance.now();
 function frame(now) { const dt = (now - last) / 1000; last = now; try { tick(dt); } catch (err) { console.error(err); } requestAnimationFrame(frame); }
 
 // test / capture hooks
-window.__game = { S, show, startLaunch, startLanding, startReentry, stage, finish, tick, P, buildFlaws, shareText, MISSIONS, newWeather, stageState, burnAlt, landingPredict, speedState, landPunch, minSink, loadBoard, saveScore, renderBoard, wakeBoard, refreshWorld, loadName, saveName };
+window.__game = { S, show, startLaunch, startLanding, startReentry, stage, finish, tick, P, buildFlaws, shareText, MISSIONS, newWeather, stageState, burnAlt, landingPredict, speedState, landPunch, minSink, loadBoard, saveScore, renderBoard };
 window.__advance = (ms, step = 1000 / 60) => { for (let t = 0; t < ms; t += step) tick(step / 1000); };
 if (CAPTURE) SND.startLog(() => S.t);
 
