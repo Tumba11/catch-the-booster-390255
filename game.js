@@ -528,7 +528,6 @@ function ascentDraw() {
       ctx.fillStyle = `rgba(183,192,204,${S.wx.clouds.startsWith('Anvil') ? 0.16 : 0.10})`; const x = ((i * 397) % W);
       ctx.beginPath(); ctx.ellipse(x, y, 160 + i * 9, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 90, y - 18, 100, 30, 0, 0, Math.PI * 2); ctx.fill(); }
   }
-  if (A.countdown <= 0.8 && st.h < 600 && !A.failed) for (let i = 0; i < 4; i++) particles.push({ x: rx + (rng() - 0.5) * 60 * sc, y: gy - 4, baseGy: gy, vx: (rng() - 0.5) * 220, vy: -rng() * 30, life: 2.5, max: 2.5, r: 20 + rng() * 30, c: '183,192,204', smoke: true, wy: st.h });
   const lean = -A.drift * 0.012;
   const pitch = st.pitch * 0.55 + lean;
   const thrOn = A.countdown <= 0.6;
@@ -1113,7 +1112,6 @@ function padDraw() {
   GFX.drawTitleSky();
   const lay = GFX.padLayout();
   const sc = lay.sc, gy = lay.gy, rx = lay.rx;
-  GFX.drawGulf(gy);
   drawPad(rx, gy, sc); drawTowerSide(lay.towerX, gy, sc, 0, rx);
   ctx.save(); ctx.translate(rx, gy - 22 * sc); drawBooster(sc); ctx.translate(0, -73 * sc); drawShip(sc); ctx.restore();
   GFX.drawPadArms(lay.towerX, gy, sc, rx, 'front');
