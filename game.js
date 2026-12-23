@@ -366,8 +366,8 @@ function drawEarthLimb(alt) { GFX.drawEarthLimb(alt); }
 // vehicle drawing; origin = bottom center of booster, units meters * sc
 function drawBooster(sc, o = {}) { GFX.drawBooster(sc, o); }
 function drawShip(sc, o = {}) { GFX.drawShip(sc, o); }
-function drawFlame(sc, power, altK, width = 7) { GFX.drawFlame(sc, power, altK, width); }
-function drawTowerSide(bx, by, sc, armsOpen) { GFX.drawTowerSide(bx, by, sc, armsOpen); }
+function drawFlame(sc, power, altK, width = 7, tight) { GFX.drawFlame(sc, power, altK, width, tight); }
+function drawTowerSide(bx, by, sc, armsOpen, rocketX) { GFX.drawTowerSide(bx, by, sc, armsOpen, rocketX); }
 function drawPad(cx, gy, sc) { GFX.drawPad(cx, gy, sc); }
 
 // ---------------------------------------------------------------- LAUNCH / ASCENT
@@ -519,7 +519,8 @@ function ascentDraw() {
   if (gy < H + 400) {
     drawPad(rx, gy, sc);
     const tShake = A.failed === 'twr' ? Math.sin(S.t * 60) * 4 * Math.max(0, 1 - A.failT) : 0;
-    drawTowerSide(towerX + tShake, gy, sc);
+    if (!A.failed && st.h < 220 && A.countdown <= 0.6) GFX.drawPadSmoke(rx, gy, sc, Math.max(0.35, st.throttle));
+    drawTowerSide(towerX + tShake, gy, sc, 0, rx);
   } else GFX.drawGroundSilhouette(Math.min(H * 0.92, gy), st.h);
   if (S.wx.clouds !== 'Clear') {
     const n = S.wx.clouds === 'Scattered cumulus' ? 5 : 10;
@@ -528,7 +529,6 @@ function ascentDraw() {
       ctx.beginPath(); ctx.ellipse(x, y, 160 + i * 9, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 90, y - 18, 100, 30, 0, 0, Math.PI * 2); ctx.fill(); }
   }
   if (A.countdown <= 0.8 && st.h < 600 && !A.failed) for (let i = 0; i < 4; i++) particles.push({ x: rx + (rng() - 0.5) * 60 * sc, y: gy - 4, baseGy: gy, vx: (rng() - 0.5) * 220, vy: -rng() * 30, life: 2.5, max: 2.5, r: 20 + rng() * 30, c: '183,192,204', smoke: true, wy: st.h });
-  if (!A.failed && st.h < 220 && A.countdown <= 0.6) GFX.drawPadSmoke(rx, gy, sc, Math.max(0.35, st.throttle));
   const lean = -A.drift * 0.012;
   const pitch = st.pitch * 0.55 + lean;
   const thrOn = A.countdown <= 0.6;
@@ -550,8 +550,9 @@ function ascentDraw() {
       if (s < 0.6 && A.v.s.id === 'hot') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -73 * sc, 0, 0, -73 * sc, 28 * sc); g.addColorStop(0, `rgba(244,246,248,${0.55 * (1 - s / 0.6)})`); g.addColorStop(0.4, `rgba(224,160,96,${0.28 * (1 - s / 0.6)})`); g.addColorStop(1, 'rgba(224,160,96,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -73 * sc, 28 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     }
     ctx.restore();
-    if (flameP > 0) GFX.engineLight(rx, ry + 8 * sc, flameP, 70 * sc);
-    if (flameP > 0 && st.h < 180 && gy < H + 40) GFX.engineLight(rx, gy - 4 * sc, flameP * 0.8, 80 * sc);
+    if (flameP > 0) GFX.engineLight(rx, ry + 8 * sc, flameP, 90 * sc);
+    if (flameP > 0 && st.h < 180 && gy < H + 40) GFX.engineLight(rx, gy - 4 * sc, flameP * 0.95, 110 * sc);
+    if (gy < H + 80) GFX.drawPadArms(towerX, gy, sc, rx, 'front');
   } else if (A.failed === 'buckle' && A.failT < 1.3) {
     const f = A.failT;
     ctx.save(); ctx.translate(rx, ry); ctx.rotate(pitch);
@@ -882,8 +883,8 @@ function drawCatchWorld(L, toS, sc, o = {}) {
     }
     const tilt = L.caught ? 0 : clamp(L.steer * 0.08 + L.vx * 0.006, -0.22, 0.22);
     ctx.save(); ctx.translate(bx, byy); ctx.rotate(tilt);
-    if (L.lit) drawFlame(sc, L.thr, 0.02, 4.2);
-    else if (L.sputter > 0 && o.main) { L.sputter -= 1 / 60; if (Math.random() < 0.45) drawFlame(sc, 0.3 + Math.random() * 0.4, 0.02, 3.6); }
+    if (L.lit) drawFlame(sc, L.thr, 0.02, 4.2, true);
+    else if (L.sputter > 0 && o.main) { L.sputter -= 1 / 60; if (Math.random() < 0.45) drawFlame(sc, 0.3 + Math.random() * 0.4, 0.02, 3.6, true); }
     drawBooster(sc, { burn: !!L.lit }); ctx.restore();
     if (o.main && sc < 0.6) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(bx, byy - 36 * sc, 16, 0, Math.PI * 2); ctx.stroke(); }
   }
@@ -1110,8 +1111,9 @@ function padDraw() {
   const lay = GFX.padLayout();
   const sc = lay.sc, gy = lay.gy, rx = lay.rx;
   GFX.drawGulf(gy);
-  drawPad(rx, gy, sc); drawTowerSide(lay.towerX, gy, sc, 0);
+  drawPad(rx, gy, sc); drawTowerSide(lay.towerX, gy, sc, 0, rx);
   ctx.save(); ctx.translate(rx, gy - 22 * sc); drawBooster(sc); ctx.translate(0, -73 * sc); drawShip(sc); ctx.restore();
+  GFX.drawPadArms(lay.towerX, gy, sc, rx, 'front');
   if (Math.random() < 0.35) particles.push({ x: rx + 6 * sc + (rng() - 0.5) * 4 * sc, y: gy - 40 * sc - rng() * 30 * sc, vx: 8 + rng() * 16, vy: -4 - rng() * 8, life: 2.4, max: 2.4, r: 4 + rng() * 6, c: '183,192,204', smoke: true });
   drawParticles();
 }

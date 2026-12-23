@@ -67,10 +67,10 @@ input[type=range]{width:100%;accent-color:#fff}
 #footer{position:fixed;left:0;right:0;bottom:0;text-align:center;font-size:10px;letter-spacing:.08em;color:#B7C0CC;padding:6px 10px max(6px,env(safe-area-inset-bottom));background:transparent;pointer-events:none;z-index:5}
 body.no-foot #footer{display:none}
 /* RESULT CARD */
-#s-result{background:#0B1220;justify-content:flex-start;overflow:hidden;padding-top:52px;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
-#s-result .result-card{flex:1 1 auto;min-height:0;overflow:auto}
+#s-result{background:#0B1220;justify-content:flex-start;overflow-x:hidden;overflow-y:auto;padding-top:52px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+#s-result .result-card{flex:0 0 auto;min-height:auto;overflow:visible;height:auto}
 #s-result #result-actions{flex:0 0 auto;margin-top:14px;width:min(780px,100%)}
-#s-result #board{flex:0 0 auto;max-height:min(290px,44vh);overflow:auto;margin-top:10px}
+#s-result #board{flex:0 0 auto;max-height:none;overflow:visible;margin-top:10px}
 .result-card{width:min(780px,100%);border:1px solid rgba(183,192,204,.55);background:linear-gradient(180deg,#10192b,#0B1220);padding:28px 32px 20px;position:relative;box-shadow:0 0 0 6px #0B1220,0 0 0 7px rgba(183,192,204,.18),0 30px 80px rgba(0,0,0,.45)}
 .result-card:before,.result-card:after{content:"";position:absolute;width:18px;height:18px;border:2px solid #fff}
 .result-card:before{top:-2px;left:-2px;border-right:0;border-bottom:0}
@@ -89,12 +89,23 @@ body.no-foot #footer{display:none}
 .rc-grid div{background:#05070a;padding:10px 12px}
 .rc-grid .k{font-size:9.5px;letter-spacing:.22em;color:var(--mut)}
 .rc-grid .v{font:500 18px var(--mono);margin-top:4px}
-.rc-crew{font-size:12px;color:#c9cdd4;line-height:1.6}
+.rc-crew{font-size:12px;color:#c9cdd4;line-height:1.6;overflow:visible}
 .rc-crew span{color:var(--mut);letter-spacing:.15em;font-size:10px;margin-right:6px}
 .rc-lesson{margin-top:12px;border:1px solid rgba(255,197,61,.45);padding:12px 14px;font-size:13px;line-height:1.5;color:#efe6d0}
 .rc-lesson b{color:var(--warn);letter-spacing:.2em;font-size:10px;display:block;margin-bottom:4px}
 .rc-foot{display:flex;justify-content:space-between;margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:#b5bac2;letter-spacing:.05em;gap:10px}
-@media (max-width:640px){.rc-grid{grid-template-columns:repeat(2,1fr)}.rc-score{font-size:48px}}
+@media (max-width:640px){
+  .rc-grid{grid-template-columns:repeat(2,1fr)}
+  .rc-score{font-size:42px}
+  #s-result .result-card{padding:16px 16px 12px}
+  #s-result .rc-head{padding-bottom:10px}
+  #s-result .rc-big{margin:8px 0 4px}
+  #s-result .rc-grid{margin:8px 0}
+  #s-result .rc-grid div{padding:8px 10px}
+  #s-result .rc-grid .v{font-size:16px}
+  #s-result .rc-lesson{margin-top:8px;padding:10px 12px;font-size:12px;line-height:1.4}
+  #s-result .rc-foot{margin-top:10px;padding-top:8px}
+}
 body.capture .screen.active{animation:none}
 
 .opt-row .card .badge{position:static;display:inline-block;margin-bottom:6px}

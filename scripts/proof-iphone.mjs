@@ -94,6 +94,64 @@ async function waitFor(page, fn, timeout = 25000, label = 'condition') {
   throw new Error('Timed out waiting for ' + label);
 }
 
+async function assertTitleArmsOnTower(page) {
+  return page.evaluate(() => {
+    const gfx = window.ChopsticksGfx;
+    const lay = gfx && gfx.padLayout && gfx.padLayout();
+    const arms = gfx && gfx.padArmState && gfx.padArmState();
+    if (!lay || !arms) return { ok: false, reason: 'missing pad arm state' };
+    if (arms.minX < arms.towerLeft - 0.5) {
+      return { ok: false, reason: 'arm geometry starts left of the tower', arms };
+    }
+    if (arms.leftJaw < arms.towerRight || arms.rightJaw < arms.rocketX) {
+      return { ok: false, reason: 'arms do not reach the booster on the mount', arms };
+    }
+    const cv = document.querySelector('#game');
+    const dpr = cv.width / Math.max(1, cv.clientWidth);
+    const ctx = cv.getContext('2d');
+    const x1 = Math.max(1, Math.floor((arms.towerLeft - 2) * dpr));
+    const y0 = Math.max(0, Math.floor((arms.ay - 16 * lay.sc) * dpr));
+    const y1 = Math.min(cv.height, Math.ceil((arms.ay + 16 * lay.sc) * dpr));
+    const img = ctx.getImageData(0, y0, x1, Math.max(1, y1 - y0));
+    let bright = 0;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const r = img.data[i], g = img.data[i + 1], b = img.data[i + 2];
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      if (lum > 48 && r + g + b > 140) bright++;
+    }
+    if (bright > 24) return { ok: false, reason: 'arm pixels found left of the tower', bright, arms };
+    return { ok: true, bright, arms };
+  });
+}
+
+async function assertResultCardComplete(page) {
+  return page.evaluate(() => {
+    const card = document.querySelector('#result-card');
+    if (!card) return { ok: false, reason: 'missing result card' };
+    const cardBox = card.getBoundingClientRect();
+    const ship = [...card.querySelectorAll('.rc-crew')].find((el) => /Ship:/.test(el.textContent || ''));
+    const foot = card.querySelector('.rc-foot');
+    if (!ship) return { ok: false, reason: 'missing ship line' };
+    const shipBox = ship.getBoundingClientRect();
+    const footBox = foot ? foot.getBoundingClientRect() : null;
+    const clipped = card.scrollHeight > card.clientHeight + 2;
+    const shipInside = shipBox.top >= cardBox.top - 1 && shipBox.bottom <= cardBox.bottom + 1;
+    const footInside = !footBox || (footBox.top >= cardBox.top - 1 && footBox.bottom <= cardBox.bottom + 1);
+    if (clipped || !shipInside || !footInside) {
+      return {
+        ok: false,
+        reason: 'result card clips its content',
+        clipped,
+        shipInside,
+        footInside,
+        card: { top: cardBox.top, bottom: cardBox.bottom, scrollHeight: card.scrollHeight, clientHeight: card.clientHeight },
+        ship: { top: shipBox.top, bottom: shipBox.bottom, text: ship.textContent },
+      };
+    }
+    return { ok: true, ship: ship.textContent };
+  });
+}
+
 async function shot(page, name) {
   const file = path.join(outDir, name + '.png');
   await page.screenshot({ path: file, type: 'png' });
@@ -118,14 +176,16 @@ async function captureMoments(browser) {
   await page.goto(base + '/index.html?demo=1&start=title&touch=1&seed=1337', { waitUntil: 'networkidle' });
   await page.waitForTimeout(900);
   await shot(page, '01-title');
+  const titleArms = await assertTitleArmsOnTower(page);
+  if (!titleArms.ok) throw new Error('Title arms drawn on the outer side of the tower: ' + titleArms.reason);
 
   await page.goto(base + '/index.html?demo=1&start=build&touch=1&seed=1337', { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
   await shot(page, '02-build');
 
   await page.goto(base + '/index.html?demo=1&start=launch&touch=1&seed=1337', { waitUntil: 'networkidle' });
-  await waitFor(page, () => window.__game && window.__game.S.scene === 'ascent' && window.__game.S.asc && window.__game.S.asc.countdown <= 0 && window.__game.S.asc.st.h < 25, 12000, 'liftoff');
-  await page.waitForTimeout(180);
+  await waitFor(page, () => window.__game && window.__game.S.scene === 'ascent' && window.__game.S.asc && window.__game.S.asc.countdown <= 0 && window.__game.S.asc.st.h < 20, 12000, 'liftoff');
+  await page.waitForTimeout(60);
   await shot(page, '03-liftoff');
 
   await waitFor(page, () => window.__game.S.asc && window.__game.S.asc.st && window.__game.S.asc.st.h > 8000, 20000, 'ascent altitude');
@@ -225,12 +285,16 @@ async function verifyPlaythrough(browser) {
   }
   await waitFor(page, () => window.__game.S.screen === 'result', 25000, 'playthrough result');
   await page.waitForTimeout(450);
+  await page.evaluate(() => { const s = document.querySelector('#s-result'); if (s) s.scrollTop = 0; });
   await shot(page, '08-result');
+  const cardCheck = await assertResultCardComplete(page);
+  if (!cardCheck.ok) throw new Error(cardCheck.reason + ': ' + JSON.stringify(cardCheck));
   const result = await page.evaluate(() => ({
     screen: window.__game.S.screen,
     kind: window.__game.S.result && window.__game.S.result.kind,
     score: window.__game.S.result && window.__game.S.result.score,
   }));
+  result.card = cardCheck;
   await context.close();
   return { errors, result };
 }
@@ -278,6 +342,7 @@ async function main() {
     const moments = await captureMoments(browser);
     report.errors.push(...moments.errors);
     report.moments = moments.state;
+    report.titleArms = 'checked';
     report.shots = fs.readdirSync(outDir).filter((f) => f.endsWith('.png')).sort();
 
     if (doVerify) {
