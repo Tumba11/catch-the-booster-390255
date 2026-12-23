@@ -118,6 +118,45 @@
     }
   }
 
+  function drawTitleSky() {
+    const { W, H } = size();
+    const c = ctx();
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#070d18');
+    g.addColorStop(0.28, '#0B1220');
+    g.addColorStop(0.52, '#15243c');
+    g.addColorStop(0.68, '#24344F');
+    g.addColorStop(0.78, '#6a5348');
+    g.addColorStop(0.84, '#c48462');
+    g.addColorStop(0.88, '#8a6754');
+    g.addColorStop(1, '#0c1420');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+
+    const stars = G.stars || [];
+    c.fillStyle = WHITE;
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      if (s.y > 0.62) continue;
+      c.globalAlpha = 0.25 + 0.7 * s.a;
+      c.fillRect(s.x * W, s.y * H * 0.7, Math.max(0.7, s.r), Math.max(0.7, s.r));
+    }
+    c.globalAlpha = 1;
+
+    const gulf = c.createLinearGradient(0, H * 0.84, 0, H * 0.93);
+    gulf.addColorStop(0, 'rgba(18,28,42,0.15)');
+    gulf.addColorStop(0.45, 'rgba(16,26,40,0.72)');
+    gulf.addColorStop(1, 'rgba(8,12,20,0.95)');
+    c.fillStyle = gulf;
+    c.fillRect(0, H * 0.84, W, H * 0.1);
+    c.strokeStyle = 'rgba(224,160,96,0.28)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(0, H * 0.845);
+    c.lineTo(W, H * 0.845);
+    c.stroke();
+  }
+
   function lerpColor(a, b, t) {
     const pa = hexToRgb(a), pb = hexToRgb(b);
     const r = Math.round(lerp(pa[0], pb[0], t));
@@ -420,10 +459,10 @@
     c.fill();
 
     const outer = c.createLinearGradient(0, 0, 0, len * 0.92);
-    outer.addColorStop(0, 'rgba(224,160,96,' + (0.72 + 0.16 * tight) + ')');
-    outer.addColorStop(0.22, 'rgba(224,160,96,' + (0.55 + 0.1 * tight) + ')');
-    outer.addColorStop(0.58, 'rgba(224,160,96,0.22)');
-    outer.addColorStop(1, 'rgba(186,206,230,0)');
+    outer.addColorStop(0, 'rgba(224,160,96,' + (0.88 + 0.1 * tight) + ')');
+    outer.addColorStop(0.18, 'rgba(224,160,96,' + (0.7 + 0.1 * tight) + ')');
+    outer.addColorStop(0.5, 'rgba(224,160,96,0.32)');
+    outer.addColorStop(1, 'rgba(224,160,96,0)');
     c.fillStyle = outer;
     c.beginPath();
     c.moveTo(-wd * 0.48, 0);
@@ -444,17 +483,44 @@
     c.quadraticCurveTo(wd * 0.3, len * 0.34, wd * 0.26, 0);
     c.fill();
 
-    const core = c.createLinearGradient(0, 0, 0, len * (landing ? 0.42 : 0.62));
+    const core = c.createLinearGradient(0, 0, 0, len * (landing ? 0.42 : 0.7));
     core.addColorStop(0, 'rgba(255,255,255,1)');
-    core.addColorStop(0.28, 'rgba(214,232,255,0.92)');
-    core.addColorStop(0.7, 'rgba(186,214,255,0.28)');
+    core.addColorStop(0.18, 'rgba(230,242,255,0.98)');
+    core.addColorStop(0.55, 'rgba(186,214,255,0.72)');
     core.addColorStop(1, 'rgba(186,214,255,0)');
     c.fillStyle = core;
     c.beginPath();
-    c.moveTo(-wd * 0.12, 0);
-    c.quadraticCurveTo(-wd * 0.1, len * 0.28, 0, len * (landing ? 0.4 : 0.6));
-    c.quadraticCurveTo(wd * 0.1, len * 0.28, wd * 0.12, 0);
+    c.moveTo(-wd * 0.09, 0);
+    c.lineTo(-wd * 0.07, len * (landing ? 0.28 : 0.42));
+    c.lineTo(0, len * (landing ? 0.4 : 0.68));
+    c.lineTo(wd * 0.07, len * (landing ? 0.28 : 0.42));
+    c.lineTo(wd * 0.09, 0);
+    c.closePath();
     c.fill();
+
+    if (!landing) {
+      c.globalCompositeOperation = 'source-over';
+      const diamonds = 7;
+      for (let i = 0; i < diamonds; i++) {
+        const y = sc * (5.2 + i * 7.4) * (0.9 + power * 0.15);
+        const dw = wd * (0.22 - i * 0.014);
+        const dh = sc * (3.6 - i * 0.18);
+        c.fillStyle = 'rgba(18,28,48,0.55)';
+        c.fillRect(-dw * 1.15, y + dh * 0.55, dw * 2.3, Math.max(1.2, sc * 0.7));
+        c.fillStyle = i % 2 ? 'rgba(150,198,255,0.98)' : 'rgba(255,255,255,1)';
+        c.beginPath();
+        c.moveTo(0, y - dh);
+        c.lineTo(dw, y);
+        c.lineTo(0, y + dh * 0.72);
+        c.lineTo(-dw, y);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.lineWidth = Math.max(0.7, sc * 0.1);
+        c.stroke();
+      }
+      c.globalCompositeOperation = 'lighter';
+    }
 
     const nozzle = c.createRadialGradient(0, sc * 0.8, 0, 0, sc * 1.6, wd * 0.42);
     nozzle.addColorStop(0, 'rgba(255,255,255,0.98)');
@@ -473,8 +539,8 @@
     c.save();
     c.globalCompositeOperation = 'lighter';
     const g = c.createRadialGradient(x, y, 0, x, y, radius);
-    g.addColorStop(0, 'rgba(244,246,248,' + (0.22 * power) + ')');
-    g.addColorStop(0.25, 'rgba(224,160,96,' + (0.16 * power) + ')');
+    g.addColorStop(0, 'rgba(255,255,255,' + (0.34 * power) + ')');
+    g.addColorStop(0.22, 'rgba(224,160,96,' + (0.28 * power) + ')');
     g.addColorStop(1, 'rgba(224,160,96,0)');
     c.fillStyle = g;
     c.beginPath();
@@ -656,22 +722,30 @@
     const { W } = size();
     const t = (S() && S().t) || 0;
     c.save();
-    const glow = c.createRadialGradient(cx, gy - 6 * sc, 0, cx, gy - 8 * sc, 72 * sc);
-    glow.addColorStop(0, 'rgba(255,255,255,' + (0.38 * power) + ')');
-    glow.addColorStop(0.28, 'rgba(224,160,96,' + (0.30 * power) + ')');
+    const glow = c.createRadialGradient(cx, gy - 4 * sc, 0, cx, gy - 6 * sc, 64 * sc);
+    glow.addColorStop(0, 'rgba(255,255,255,' + (0.42 * power) + ')');
+    glow.addColorStop(0.3, 'rgba(224,160,96,' + (0.34 * power) + ')');
     glow.addColorStop(1, 'rgba(224,160,96,0)');
     c.fillStyle = glow;
-    c.fillRect(cx - 80 * sc, gy - 48 * sc, 160 * sc, 58 * sc);
+    c.fillRect(cx - 72 * sc, gy - 42 * sc, 144 * sc, 52 * sc);
 
-    for (let i = 0; i < 6; i++) {
-      const side = i < 3 ? -1 : 1;
-      const k = i % 3;
-      const roll = ((t * (24 + k * 6) + k * 21) % (48 * sc));
-      const x = cx + side * (20 * sc + k * 28 * sc + roll);
-      const y = gy - (11 + k * 7) * sc - Math.sin(t * 1.6 + i) * 4 * sc;
-      const r = Math.min(34 * sc, (26 + k * 6) * sc * (0.95 + power * 0.25));
-      c.globalAlpha = 0.7 + power * 0.12;
-      c.drawImage(smokeSprite, x - r, y - r * 0.78, r * 2.15, r * 1.7);
+    for (let i = 0; i < 7; i++) {
+      const side = i < 4 ? -1 : 1;
+      const k = i % 4;
+      const roll = ((t * (18 + k * 5) + k * 27) % (56 * sc));
+      const x = cx + side * (14 * sc + k * 22 * sc + roll);
+      const y = gy - (8 + (k % 3) * 9) * sc - Math.sin(t * 1.3 + i * 0.8) * 5 * sc;
+      const r = Math.min(30 * sc, (20 + k * 5) * sc * (0.9 + power * 0.22));
+      const spin = (i % 2 ? 1 : -1) * 0.18;
+      c.save();
+      c.translate(x, y);
+      c.rotate(spin + Math.sin(t * 0.7 + i) * 0.08);
+      c.globalAlpha = 0.62 + power * 0.14;
+      c.drawImage(smokeSprite, -r * 1.2, -r * 0.7, r * 2.4, r * 1.55);
+      c.globalAlpha = 0.4 + power * 0.1;
+      c.drawImage(smokeSprite, -r * 0.2, -r * 1.15, r * 1.55, r * 1.45);
+      c.drawImage(smokeSprite, -r * 1.35, -r * 0.35, r * 1.35, r * 1.2);
+      c.restore();
     }
     c.globalAlpha = 1;
     c.restore();
@@ -820,6 +894,13 @@
     V.gy = V.ry + st.h * sc + 22 * sc;
     V.tilt = lerp(0, 0.045 + altK * 0.04, V.follow);
     V.towerX = V.rx - 22 * sc;
+    const noseClear = portrait ? 198 : H * 0.22;
+    const noseY = V.ry - 125 * sc;
+    if (V.follow < 0.2 && noseY < noseClear) {
+      const shift = noseClear - noseY;
+      V.ry += shift;
+      V.gy += shift;
+    }
     if (A.staged) {
       V.sc = lerp(V.sc, highSc * 0.86, 0.08);
       V.ry = lerp(V.ry, H * 0.50, 0.08);
@@ -859,7 +940,7 @@
 
   root.ChopsticksGfx = {
     NAVY, WHITE, STEEL, DUSK, AMBER,
-    attach, drawSky, drawEarthLimb, drawBooster, drawShip, drawFlame, engineLight,
+    attach, drawSky, drawTitleSky, drawEarthLimb, drawBooster, drawShip, drawFlame, engineLight,
     drawTowerSide, drawArms, drawPadArms, padArmState, drawGulf, drawPadSmoke, drawPad, drawGroundSilhouette, drawSteam, drawParticles,
     padLayout, ascentCamera, landingCamera, drawCatchTower
   };

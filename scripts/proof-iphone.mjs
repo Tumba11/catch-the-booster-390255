@@ -34,6 +34,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain',
@@ -113,13 +114,18 @@ async function assertTitleArmsOnTower(page) {
     const y0 = Math.max(0, Math.floor((arms.ay - 16 * lay.sc) * dpr));
     const y1 = Math.min(cv.height, Math.ceil((arms.ay + 16 * lay.sc) * dpr));
     const img = ctx.getImageData(0, y0, x1, Math.max(1, y1 - y0));
-    let bright = 0;
+    const lums = [];
     for (let i = 0; i < img.data.length; i += 4) {
       const r = img.data[i], g = img.data[i + 1], b = img.data[i + 2];
-      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      if (lum > 48 && r + g + b > 140) bright++;
+      lums.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
     }
-    if (bright > 24) return { ok: false, reason: 'arm pixels found left of the tower', bright, arms };
+    const sorted = lums.slice().sort((a, b) => a - b);
+    const sky = sorted[Math.floor(sorted.length * 0.5)] || 0;
+    let bright = 0;
+    for (let i = 0; i < lums.length; i++) {
+      if (lums[i] > sky + 36) bright++;
+    }
+    if (bright > 24) return { ok: false, reason: 'arm pixels found left of the tower', bright, sky, arms };
     return { ok: true, bright, arms };
   });
 }
@@ -187,6 +193,13 @@ async function captureMoments(browser) {
   await waitFor(page, () => window.__game && window.__game.S.scene === 'ascent' && window.__game.S.asc && window.__game.S.asc.countdown <= 0 && window.__game.S.asc.st.h < 20, 12000, 'liftoff');
   await page.waitForTimeout(60);
   await shot(page, '03-liftoff');
+  const liftoffFrame = await page.evaluate(() => {
+    const v = window.__game.S.asc && window.__game.S.asc.view;
+    if (!v) return { ok: false, reason: 'missing ascent view' };
+    const nose = v.ry - 125 * v.sc;
+    return { ok: nose >= 188, nose, reason: nose >= 188 ? '' : 'rocket nose overlaps the climbing banner' };
+  });
+  if (!liftoffFrame.ok) throw new Error(liftoffFrame.reason + ': ' + JSON.stringify(liftoffFrame));
 
   await waitFor(page, () => window.__game.S.asc && window.__game.S.asc.st && window.__game.S.asc.st.h > 8000, 20000, 'ascent altitude');
   await shot(page, '04-ascent');

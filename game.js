@@ -535,6 +535,10 @@ function ascentDraw() {
   const flick = A.flicker > 0 ? (Math.random() < 0.5 ? 0.25 : 1) : 1;
   const stress = clamp(st.stress, 0, 1);
   const flameP = thrOn ? st.throttle * (st.prop > 0 ? 1 : 0) * flick * ((A.v.e.count - st.enginesOut) / A.v.e.count) : 0;
+  if (!A.failed && flameP > 0 && st.h < 180 && gy < H + 40) {
+    GFX.engineLight(rx, gy - 4 * sc, flameP, 130 * sc);
+    GFX.engineLight(towerX + 8 * sc, gy - 28 * sc, flameP * 0.7, 70 * sc);
+  }
   if (!A.failed) {
     ctx.save(); ctx.translate(rx, ry); ctx.rotate(pitch);
     if (stress > 0.05) ctx.translate((Math.random() - 0.5) * 6 * stress, 0);
@@ -550,8 +554,7 @@ function ascentDraw() {
       if (s < 0.6 && A.v.s.id === 'hot') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -73 * sc, 0, 0, -73 * sc, 28 * sc); g.addColorStop(0, `rgba(244,246,248,${0.55 * (1 - s / 0.6)})`); g.addColorStop(0.4, `rgba(224,160,96,${0.28 * (1 - s / 0.6)})`); g.addColorStop(1, 'rgba(224,160,96,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -73 * sc, 28 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     }
     ctx.restore();
-    if (flameP > 0) GFX.engineLight(rx, ry + 8 * sc, flameP, 90 * sc);
-    if (flameP > 0 && st.h < 180 && gy < H + 40) GFX.engineLight(rx, gy - 4 * sc, flameP * 0.95, 110 * sc);
+    if (flameP > 0) GFX.engineLight(rx, ry - 10 * sc, flameP * 0.45, 36 * sc);
     if (gy < H + 80) GFX.drawPadArms(towerX, gy, sc, rx, 'front');
   } else if (A.failed === 'buckle' && A.failT < 1.3) {
     const f = A.failT;
@@ -1107,7 +1110,7 @@ function drawBanners(dt) {
 
 // ---------------------------------------------------------------- PAD SCENE (title backdrop)
 function padDraw() {
-  drawSky(0);
+  GFX.drawTitleSky();
   const lay = GFX.padLayout();
   const sc = lay.sc, gy = lay.gy, rx = lay.rx;
   GFX.drawGulf(gy);
