@@ -297,14 +297,11 @@ async function main() {
   }
 
   const uniqueErrors = [...new Set(report.errors.filter(Boolean))];
-  const preexisting = uniqueErrors.filter((e) => /chopsticks-leaderboard|CORS policy|Failed to load resource/i.test(e));
-  const fresh = uniqueErrors.filter((e) => !/chopsticks-leaderboard|CORS policy|Failed to load resource/i.test(e));
-  report.errors = fresh;
-  report.preexistingLeaderboardErrors = preexisting;
+  report.errors = uniqueErrors;
   const reportPath = path.join(outDir, 'report.json');
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
-  if (fresh.length) {
+  if (uniqueErrors.length) {
     console.error('Console errors found');
     process.exitCode = 1;
   }

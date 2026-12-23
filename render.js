@@ -139,17 +139,18 @@
     c.restore();
   }
 
-  function steelGradient(x, w, soot) {
+  function steelGradient(x, w) {
     const c = ctx();
     const g = c.createLinearGradient(x, 0, x + w, 0);
-    g.addColorStop(0, '#1a2230');
-    g.addColorStop(0.10, '#6d7886');
-    g.addColorStop(0.22, '#d5dde6');
-    g.addColorStop(0.34, WHITE);
-    g.addColorStop(0.48, STEEL);
-    g.addColorStop(0.70, '#6a7380');
-    g.addColorStop(0.88, '#2a3340');
-    g.addColorStop(1, '#141a24');
+    g.addColorStop(0, '#121820');
+    g.addColorStop(0.08, '#5c6774');
+    g.addColorStop(0.18, '#c5ced8');
+    g.addColorStop(0.28, '#f7f9fb');
+    g.addColorStop(0.36, '#e7edf3');
+    g.addColorStop(0.48, '#b7c0cc');
+    g.addColorStop(0.64, '#7d8794');
+    g.addColorStop(0.82, '#3a4452');
+    g.addColorStop(1, '#10161e');
     return g;
   }
 
@@ -163,25 +164,44 @@
     c.fillStyle = steelGradient(-w / 2, w);
     c.fillRect(-w / 2, -h, w, h);
 
-    const soot = c.createLinearGradient(0, -h * 0.22, 0, 0);
-    soot.addColorStop(0, 'rgba(11,18,32,0)');
-    soot.addColorStop(1, 'rgba(11,18,32,0.55)');
-    c.fillStyle = soot;
-    c.fillRect(-w / 2, -h * 0.22, w, h * 0.22);
+    const spec = c.createLinearGradient(-w * 0.22, 0, w * 0.08, 0);
+    spec.addColorStop(0, 'rgba(255,255,255,0)');
+    spec.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+    spec.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = spec;
+    c.fillRect(-w * 0.22, -h, w * 0.3, h);
 
-    c.strokeStyle = 'rgba(11,18,32,0.28)';
-    c.lineWidth = Math.max(0.6, sc * 0.12);
-    for (let i = 1; i < 14; i++) {
-      const y = -h * i / 14;
+    const soot = c.createLinearGradient(0, -h * 0.28, 0, 0);
+    soot.addColorStop(0, 'rgba(11,18,32,0)');
+    soot.addColorStop(0.55, 'rgba(18,16,14,0.28)');
+    soot.addColorStop(1, 'rgba(12,10,9,0.72)');
+    c.fillStyle = soot;
+    c.fillRect(-w / 2, -h * 0.28, w, h * 0.28);
+
+    if (o.burn) {
+      const belly = c.createLinearGradient(0, 0, 0, -16 * sc);
+      belly.addColorStop(0, 'rgba(224,160,96,0.38)');
+      belly.addColorStop(0.45, 'rgba(244,246,248,0.12)');
+      belly.addColorStop(1, 'rgba(224,160,96,0)');
+      c.fillStyle = belly;
+      c.fillRect(-w / 2, -16 * sc, w, 16 * sc);
+    }
+
+    c.strokeStyle = 'rgba(11,18,32,0.34)';
+    c.lineWidth = Math.max(0.6, sc * 0.11);
+    for (let i = 1; i < 18; i++) {
+      const y = -h * i / 18;
       c.beginPath(); c.moveTo(-w / 2, y); c.lineTo(w / 2, y); c.stroke();
     }
-    c.strokeStyle = 'rgba(244,246,248,0.18)';
-    c.lineWidth = Math.max(0.5, sc * 0.08);
-    c.beginPath(); c.moveTo(-w * 0.18, -h); c.lineTo(-w * 0.18, 0); c.stroke();
-    c.beginPath(); c.moveTo(w * 0.22, -h); c.lineTo(w * 0.22, 0); c.stroke();
+    c.strokeStyle = 'rgba(244,246,248,0.16)';
+    c.lineWidth = Math.max(0.5, sc * 0.07);
+    for (let i = 1; i < 5; i++) {
+      const x = -w / 2 + w * i / 5;
+      c.beginPath(); c.moveTo(x, -h); c.lineTo(x, 0); c.stroke();
+    }
 
-    c.fillStyle = 'rgba(244,246,248,0.55)';
-    c.fillRect(-w / 2, -h, Math.max(1, sc * 0.18), h);
+    c.fillStyle = 'rgba(255,255,255,0.72)';
+    c.fillRect(-w * 0.30, -h, Math.max(1.1, sc * 0.16), h);
 
     if (o.fuel != null) {
       c.fillStyle = 'rgba(183,192,204,0.16)';
@@ -268,6 +288,14 @@
     c.closePath();
     c.fillStyle = steelGradient(-w / 2, w);
     c.fill();
+    const shipSpec = c.createLinearGradient(-w * 0.1, 0, w * 0.28, 0);
+    shipSpec.addColorStop(0, 'rgba(255,255,255,0)');
+    shipSpec.addColorStop(0.5, 'rgba(255,255,255,0.42)');
+    shipSpec.addColorStop(1, 'rgba(255,255,255,0)');
+    c.save(); c.clip();
+    c.fillStyle = shipSpec;
+    c.fillRect(-w * 0.1, -h, w * 0.38, h);
+    c.restore();
 
     if (shield !== 'none') {
       c.save();
@@ -330,16 +358,18 @@
   function drawFlame(sc, power, altK, width) {
     if (power <= 0) return;
     const c = ctx();
+    const landing = altK < 0.05;
     const tight = 1 - clamp(altK, 0, 1);
-    const len = sc * (22 + 42 * power) * (1 + altK * 1.55) * (0.96 + Math.random() * 0.08);
-    const wd = sc * (width || 7) * (0.95 + altK * 1.45);
+    const len = sc * (landing ? 10 + 16 * power : 22 + 40 * power) * (1 + altK * 1.45) * (0.96 + Math.random() * 0.06);
+    const wd = sc * (width || 7) * (landing ? 0.72 : 0.92 + altK * 1.35);
     c.save();
     c.globalCompositeOperation = 'lighter';
 
     const outer = c.createLinearGradient(0, 0, 0, len);
-    outer.addColorStop(0, 'rgba(220,232,255,' + (0.28 + 0.18 * tight) + ')');
-    outer.addColorStop(0.35, 'rgba(183,210,230,' + (0.16 + 0.1 * altK) + ')');
-    outer.addColorStop(1, 'rgba(183,210,230,0)');
+    outer.addColorStop(0, 'rgba(224,160,96,' + (0.34 + 0.16 * tight) + ')');
+    outer.addColorStop(0.28, 'rgba(224,160,96,' + (0.22 + 0.08 * tight) + ')');
+    outer.addColorStop(0.62, 'rgba(186,206,230,' + (0.12 + 0.08 * altK) + ')');
+    outer.addColorStop(1, 'rgba(186,206,230,0)');
     c.fillStyle = outer;
     c.beginPath();
     c.moveTo(-wd * 0.55, 0);
@@ -359,13 +389,13 @@
     c.quadraticCurveTo(wd * 0.34, len * 0.32, wd * 0.28, 0);
     c.fill();
 
-    const core = c.createRadialGradient(0, sc * 1.2, 0, 0, sc * 2.2, wd * 0.42);
+    const core = c.createRadialGradient(0, sc * 1.1, 0, 0, sc * 2.0, wd * 0.38);
     core.addColorStop(0, 'rgba(255,255,255,0.98)');
-    core.addColorStop(0.45, 'rgba(244,246,248,0.7)');
-    core.addColorStop(1, 'rgba(224,160,96,0)');
+    core.addColorStop(0.35, 'rgba(214,232,255,0.82)');
+    core.addColorStop(1, 'rgba(186,214,255,0)');
     c.fillStyle = core;
     c.beginPath();
-    c.ellipse(0, sc * 2.4, wd * 0.22, sc * 5.5 * power, 0, 0, Math.PI * 2);
+    c.ellipse(0, sc * (landing ? 1.6 : 2.4), wd * 0.18, sc * (landing ? 3.2 : 5.2) * power, 0, 0, Math.PI * 2);
     c.fill();
     c.restore();
   }
@@ -407,16 +437,18 @@
 
   function drawTowerSide(bx, by, sc, armsOpen) {
     const c = ctx();
-    const tw = 13 * sc, th = 146 * sc;
+    const tw = 14 * sc, th = 146 * sc;
     c.save();
-    c.fillStyle = '#0c121c';
+    c.fillStyle = '#080d14';
+    c.fillRect(bx - tw / 2 + 1.4 * sc, by - th, tw, th);
+    c.fillStyle = '#0b1119';
     c.fillRect(bx - tw / 2, by - th, tw, th);
-    c.fillStyle = '#151d2a';
-    c.fillRect(bx - tw / 2, by - th, 1.6 * sc, th);
-    c.fillRect(bx + tw / 2 - 1.6 * sc, by - th, 1.6 * sc, th);
-    c.strokeStyle = 'rgba(183,192,204,0.42)';
-    c.lineWidth = Math.max(0.6, sc * 0.2);
-    const n = 16;
+    c.fillStyle = '#141c28';
+    c.fillRect(bx - tw / 2, by - th, 1.8 * sc, th);
+    c.fillRect(bx + tw / 2 - 1.8 * sc, by - th, 1.8 * sc, th);
+    c.strokeStyle = 'rgba(120,132,148,0.38)';
+    c.lineWidth = Math.max(0.55, sc * 0.16);
+    const n = 24;
     for (let i = 0; i < n; i++) {
       const y0 = by - th * i / n, y1 = by - th * (i + 1) / n;
       c.beginPath();
@@ -426,48 +458,67 @@
       c.beginPath();
       c.moveTo(bx - tw / 2, y0); c.lineTo(bx + tw / 2, y0);
       c.stroke();
+      if (i % 2 === 0) {
+        c.beginPath();
+        c.moveTo(bx - tw * 0.18, y0); c.lineTo(bx - tw * 0.18, y1);
+        c.moveTo(bx + tw * 0.18, y0); c.lineTo(bx + tw * 0.18, y1);
+        c.stroke();
+      }
     }
-    c.strokeStyle = 'rgba(244,246,248,0.32)';
+    c.strokeStyle = 'rgba(183,192,204,0.28)';
     c.strokeRect(bx - tw / 2, by - th, tw, th);
-    c.fillStyle = '#1a2330';
+    c.fillStyle = '#121924';
     c.fillRect(bx - tw / 2 - 1.2 * sc, by - th - 3 * sc, tw + 2.4 * sc, 3.2 * sc);
-    drawLatticeArm(bx + tw / 2, by - 112 * sc, 18 * sc, sc);
+    drawLatticeArm(bx + tw / 2, by - 112 * sc, 16 * sc, sc);
     if (armsOpen != null) drawArms(bx, by - 100 * sc, sc, armsOpen, false);
     c.restore();
   }
 
   function drawArmBeam(x, ay, len, sc, dir) {
     const c = ctx();
-    const h = 7.2 * sc;
-    const left = dir > 0 ? x : x;
-    c.fillStyle = '#243140';
-    c.fillRect(left, ay - h / 2, len, h);
-    c.fillStyle = 'rgba(244,246,248,0.28)';
-    c.fillRect(left, ay - h / 2, len, Math.max(1, h * 0.18));
-    c.fillStyle = 'rgba(11,18,32,0.45)';
-    c.fillRect(left, ay + h * 0.22, len, Math.max(1, h * 0.22));
-    c.strokeStyle = 'rgba(183,192,204,0.7)';
-    c.lineWidth = Math.max(0.8, sc * 0.16);
-    c.strokeRect(left, ay - h / 2, len, h);
-    const jawX = dir > 0 ? left + len - 3.4 * sc : left;
+    const h = 6.4 * sc;
+    c.fillStyle = '#0e141d';
+    c.fillRect(x + 1.1 * sc, ay - h / 2 + 1.1 * sc, len, h);
+    c.fillStyle = '#1a2432';
+    c.fillRect(x, ay - h / 2, len, h);
+    c.strokeStyle = 'rgba(183,192,204,0.62)';
+    c.lineWidth = Math.max(0.7, sc * 0.14);
+    c.beginPath();
+    c.moveTo(x, ay - h / 2); c.lineTo(x + len, ay - h / 2);
+    c.moveTo(x, ay + h / 2); c.lineTo(x + len, ay + h / 2);
+    c.stroke();
+    const bays = Math.max(3, Math.round(len / (3.2 * sc)));
+    c.beginPath();
+    for (let i = 0; i < bays; i++) {
+      const xa = x + len * i / bays, xb = x + len * (i + 1) / bays;
+      c.moveTo(xa, ay - h / 2); c.lineTo(xb, ay + h / 2);
+      c.moveTo(xa, ay + h / 2); c.lineTo(xb, ay - h / 2);
+    }
+    c.stroke();
+    c.strokeStyle = 'rgba(244,246,248,0.35)';
+    c.beginPath();
+    c.moveTo(x, ay - h / 2); c.lineTo(x + len, ay - h / 2);
+    c.stroke();
+    const jawX = dir > 0 ? x + len - 2.6 * sc : x;
     c.fillStyle = '#d5dde6';
-    c.fillRect(jawX, ay - 7.4 * sc, 3.4 * sc, 14.2 * sc);
+    c.fillRect(jawX, ay - 6.2 * sc, 2.6 * sc, 12.2 * sc);
     c.fillStyle = '#8b95a3';
-    c.fillRect(jawX + (dir > 0 ? 0.6 * sc : 1.6 * sc), ay - 5.2 * sc, 1.4 * sc, 9.6 * sc);
+    c.fillRect(jawX + 0.6 * sc, ay - 4.2 * sc, 1.2 * sc, 8.2 * sc);
   }
 
   function drawArms(tx, ay, sc, close, aligned) {
     const c = ctx();
-    const gap = lerp(17, 5.4, close || 0);
-    c.fillStyle = '#1b2533';
-    c.fillRect(tx - 7 * sc, ay - 6 * sc, 14 * sc, 11 * sc);
-    drawArmBeam(tx - gap * sc - 28 * sc, ay, 28 * sc, sc, 1);
-    drawArmBeam(tx + gap * sc, ay, 28 * sc, sc, -1);
+    const gap = lerp(15.5, 5.2, close || 0);
+    const len = 11 * sc;
+    c.fillStyle = '#121a26';
+    c.fillRect(tx - 6 * sc, ay - 5.2 * sc, 12 * sc, 10 * sc);
+    drawArmBeam(tx - gap * sc - len, ay, len, sc, 1);
+    drawArmBeam(tx + gap * sc, ay, len, sc, -1);
     if (aligned) {
-      c.strokeStyle = 'rgba(244,246,248,0.55)';
+      c.strokeStyle = 'rgba(244,246,248,0.45)';
       c.lineWidth = 1;
-      c.strokeRect(tx - gap * sc - 28 * sc, ay - 3.6 * sc, 28 * sc, 7.2 * sc);
-      c.strokeRect(tx + gap * sc, ay - 3.6 * sc, 28 * sc, 7.2 * sc);
+      c.strokeRect(tx - gap * sc - len, ay - 3.2 * sc, len, 6.4 * sc);
+      c.strokeRect(tx + gap * sc, ay - 3.2 * sc, len, 6.4 * sc);
     }
   }
 
@@ -477,16 +528,16 @@
     const c = ctx();
     const { W } = size();
     c.save();
-    for (let i = 0; i < 5; i++) {
-      const x = cx + (i - 2) * 28 * sc + Math.sin(i * 1.7) * 8;
-      const y = gy - 8 * sc - (i % 3) * 6 * sc;
-      const r = (32 + (i % 3) * 12) * sc * (0.7 + power * 0.4);
-      c.globalAlpha = 0.28 + power * 0.18;
-      c.drawImage(smokeSprite, x - r, y - r * 0.7, r * 2, r * 1.4);
+    for (let i = 0; i < 7; i++) {
+      const x = cx + (i - 3) * 24 * sc + Math.sin(i * 1.7) * 10;
+      const y = gy - 10 * sc - (i % 3) * 8 * sc;
+      const r = (36 + (i % 3) * 14) * sc * (0.75 + power * 0.35);
+      c.globalAlpha = 0.34 + power * 0.16;
+      c.drawImage(smokeSprite, x - r, y - r * 0.68, r * 2.1, r * 1.45);
     }
-    const glow = c.createRadialGradient(cx, gy - 4 * sc, 0, cx, gy - 4 * sc, 70 * sc);
-    glow.addColorStop(0, 'rgba(244,246,248,' + (0.18 * power) + ')');
-    glow.addColorStop(0.35, 'rgba(224,160,96,' + (0.12 * power) + ')');
+    const glow = c.createRadialGradient(cx, gy - 6 * sc, 0, cx, gy - 6 * sc, 78 * sc);
+    glow.addColorStop(0, 'rgba(255,255,255,' + (0.22 * power) + ')');
+    glow.addColorStop(0.28, 'rgba(224,160,96,' + (0.20 * power) + ')');
     glow.addColorStop(1, 'rgba(224,160,96,0)');
     c.globalAlpha = 1;
     c.fillStyle = glow;
