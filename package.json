@@ -1,0 +1,11 @@
+{
+  "name": "chopsticks",
+  "private": true,
+  "description": "Chopsticks, an unofficial SpaceX fan game. Visual proof tooling only.",
+  "scripts": {
+    "proof": "node scripts/proof-iphone.mjs --out artifacts/after --verify --fps"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}
